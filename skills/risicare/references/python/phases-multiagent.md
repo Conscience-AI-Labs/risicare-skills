@@ -24,7 +24,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 
 ## Code
 
-<!-- checked against risicare 0.5.1; `target=` form proven by probe, not by a test -->
+<!-- checked against risicare 0.13.0; `target=` form proven by probe, not by a test -->
 ```python
 @risicare.trace_think
 def analyse(task): ...

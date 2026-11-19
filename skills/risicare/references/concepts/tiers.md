@@ -53,9 +53,14 @@ higher tier only when the code shows the need, and say why in the detection summ
 
 ## Across all tiers
 
-- Scores attach a value in [0, 1] to a trace. A failed score logs a WARNING and makes
-  `flush()` return false.
+- Scores attach a number, a label or a boolean to a trace, a span or a session, with a kind
+  (annotation, eval, feedback, outcome). A failed score logs a WARNING and makes `flush()`
+  return false.
+- `set_user`, `set_session`, `set_release` and `add_tags` (JavaScript: `setUser`, `setSession`,
+  `setRelease`, `addTags`) label the current trace at any tier. They do nothing outside a span.
 - Reported errors record a caught exception with a coarse error code from the Risicare
   taxonomy. An error that no SDK rule matches reads `TOOL.EXECUTION.CRASHED`.
   An exception that leaves a traced function is recorded without extra code.
-- Prompt and completion text are off by default at every tier.
+- Prompt and completion text is sent by default at every tier. Tell the user. `trace_content=False` / `traceContent: false` turns it off.
+- Prompts pulled from Risicare, and evaluation runs with a gate, are not tiers. Add them when
+  the user asks for them.

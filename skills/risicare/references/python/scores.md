@@ -1,42 +1,50 @@
 ---
 name: scores-python
-description: "Read when the user wants to record a quality score on a trace or report a caught exception."
+description: "Read when the user wants to record a score, user feedback, an outcome or a judge result on a trace or a session, or report a caught exception."
 ---
 # Scores and errors (Python)
 
 ## Prerequisites
 
-- Setup is done, with `RISICARE_API_KEY` set. `score()` sends nothing without a key.
+- Setup is done, with `RISICARE_API_KEY` set. `score()` sends nothing without a key. An Ingest
+  key can send scores.
 - The api host limits scores to 3,000 requests per 5 min per IP address.
-- The code has a point where a quality value is known, or an `except` block that handles an
-  error and continues.
+- The code has a point where a judgment is known, or an `except` block that handles an error
+  and continues.
 
 ## Steps
 
 1. Inside the trace, read the trace id: `trace_id = risicare.get_current_trace_id()`. It is
    32 lowercase hex characters. Never make up an id such as `"trace-abc123"`: the api refuses
    it (HTTP 422).
-2. Call `risicare.score(trace_id, name, value)`. `value` is a float in [0.0, 1.0]. The options
-   `span_id=` and `comment=` are keyword-only.
-3. In an `except` block that does not re-raise, call `risicare.report_error(exc)`.
-4. Call `risicare.flush()` one time before the process ends. It waits for the score requests
+2. Call `risicare.score(name=..., value=..., trace_id=...)` with keywords. `value` is a finite
+   number (any range), a string of 1 to 256 characters, or `True` / `False`. Do not rescale a
+   number into [0, 1].
+3. Set `kind=`: `"annotation"` (a person's judgment, the default), `"eval"` (an evaluator, a
+   model or a rule), `"feedback"` (the end user's reaction) or `"outcome"` (a result that the
+   user's system knows, such as resolved or refunded).
+4. Give `trace_id`, `session_id` (1 to 255 characters) or both. `span_id=` needs `trace_id`.
+5. In an `except` block that does not re-raise, call `risicare.report_error(exc)`.
+6. Call `risicare.flush()` one time before the process ends. It waits for the score requests
    and returns `False` when a score failed. A normal exit also waits, at most 2.5 s.
-5. When `flush()` returned `True`, tell the user that the api accepted the score. Never say
+7. When `flush()` returned `True`, tell the user that the api accepted the score. Never say
    that it shows in the dashboard.
 
 ## Code
 
-<!-- checked against risicare 0.6.0 -->
+<!-- checked against risicare 0.13.0 -->
 ```python
 with risicare.trace(name="answer-question"):
     answer = run_agent(question)
     trace_id = risicare.get_current_trace_id()
-risicare.score(trace_id, "factual_accuracy", 0.9, comment="checked against source")
+risicare.score(name="factual_accuracy", value=0.9, trace_id=trace_id, kind="eval",
+               comment="checked against source")
+risicare.score(name="resolved", value=True, session_id="conv-7", kind="outcome")
 try:
     fetch_docs()
 except TimeoutError as exc:
     risicare.report_error(exc)
-if not risicare.flush():                    # waits for the score request
+if not risicare.flush():                    # waits for the score requests
     print(risicare.get_metrics()["failed_scores"])
 ```
 
@@ -44,25 +52,32 @@ if not risicare.flush():                    # waits for the score request
 
 | If code shows | Add | Why |
 |---|---|---|
-| An evaluator, a grader or user feedback with a value | `risicare.score(trace_id, name, value)` | Sends the value for the trace |
-| A value on another scale (1–5, 0–100) | Scale it into [0.0, 1.0] first | A value outside the range is not sent (one WARNING). It counts in `failed_scores`: the next `flush()` is `False` |
-| A score that belongs to one step | `span_id=` of that span | Ties the score to the span |
-| Free text with the score | `comment=` | It passes through `mask=` under the key `score.comment`. It is sent also with content capture off: KNOWN-ISSUE (risicare-sdk #68) |
-| An exception that is caught and not re-raised | `risicare.report_error(exc)` | Records it with a coarse `error.code`. Outside a span, the same error makes at most one span per 5 min; inside a span, every call is recorded |
+| An evaluator or a grader with a value | `score(..., kind="eval")` | The default kind `annotation` stores it as the label of a person |
+| A thumbs-up, a rating or a survey answer of the end user | `score(..., kind="feedback")` | Keeps user feedback apart from evaluator results |
+| A business result (resolved, refunded, goal met) | `score(..., kind="outcome")`, often with `session_id=` | A session score needs no trace |
+| A judge model | `kind="eval"` with `judge_model=`, `judge_version=` (at most 64 characters), `judge_prompt_hash=` (64 lowercase hex) | The dashboard compares each judge identity with the labels of people. These fields need `kind="eval"` |
+| A judge that gave no result (error, timeout, refusal) | `kind="eval", judge_failed=True`, and no `value` | The row counts as failed. It is never read as 0 or 1 |
+| A failure category of the project | `failure_class=` (2 to 63 lowercase letters, digits, underscores) | The api answers 422 for a class that the project does not have |
+| A score that belongs to one step | `span_id=` of that span, with `trace_id=` | Ties the score to the span |
+| Free text with the score | `comment=` (at most 4,096 characters) | It passes through `mask=` under the key `score.comment`. It is sent also with content capture off: KNOWN-ISSUE (risicare-sdk #68) |
+| An exception that is caught and not re-raised | `risicare.report_error(exc)` | Records it with a coarse `error.code`. A cancel (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) gets no code. Outside a span, the same error makes at most one span per 5 min; inside a span, every call is recorded |
 | An exception that propagates out of a traced function | Nothing | The trace span records it and sets `error.code` |
 
-An error that the SDK cannot classify gets `TOOL.EXECUTION.CRASHED`, severity 5. A
-`ValueError` and a `KeyError` get it; a `TimeoutError` gets `TOOL.EXECUTION.TIMEOUT`.
-
-`report_error(exc, *, name=None, attributes=None)` records on the current span. Outside a span
-it makes a separate span `error:{ExceptionType}`. It never raises.
+`trial=` (1 to 1,000) needs `experiment_id=` (1 to 128 characters). `evals.run` sets both; do
+not set them by hand for a run that it makes. An error that the SDK cannot classify gets
+`TOOL.EXECUTION.CRASHED`, severity 5. `report_error(exc, *, name=None, attributes=None)`
+records on the current span; outside a span it makes a span `error:{ExceptionType}`. It never raises.
 
 ## Common mistakes
 
 | Mistake | Symptom | Fix |
 |---|---|---|
+| `score(trace_id, name, value)` by position | It is sent. The first such call logs one WARNING | Use keywords |
+| A value scaled into [0, 1] "because the SDK needs it" | Lost information. The SDK has no such limit | Send the real number, a label or a boolean |
+| NaN, infinity, a list or a dict as the value | WARNING `score: … The SDK does not send this score.`; counts in `failed_scores` | Send a finite number, a string or a boolean |
+| A judge field with the default kind | WARNING that names `judge_fields_need_eval`; not sent | Pass `kind="eval"` |
 | A made-up trace id | Not 32 hex: HTTP 422 and a WARNING `score '<name>' failed`. 32 hex: accepted, but it attaches to no trace | Use `get_current_trace_id()` inside the trace |
-| An empty or `None` trace id | A WARNING `trace_id must be a non-empty string`; not sent | As above |
+| No `trace_id` and no `session_id` | WARNING `score: give trace_id or session_id (or both)`; not sent | Give one |
 | `RISICARE_API_ENDPOINT`, `api_endpoint=`, `RISICARE_ENDPOINT` alone, or `endpoint=` set to a host that is not the default ingest host | Scores go to that host. A redirect is not followed. Each failure logs `score '<name>' failed: HTTP <status>` | Set no endpoint |
 | Reading `score()`'s return value | It returns `None` | Read `flush()`, then `get_metrics()["failed_scores"]` |
 | Telling the user "the score is recorded" | The SDK proves only that the api accepted it | Say "accepted by the api" |
@@ -70,7 +85,7 @@ it makes a separate span `error:{ExceptionType}`. It never raises.
 ## Verification
 
 Call `risicare.flush()` one time at the end. When it is `False`, read
-`risicare.get_metrics()["failed_scores"]` and the WARNING `score '<name>' failed: <reason>`, or `score: the
-value must be …` for a value that the SDK refused.
-Later failures within 10 s share one WARNING: `N more scores failed after the last warning`.
-Run the Verify loop for the spans.
+`risicare.get_metrics()["failed_scores"]` and the WARNING `score '<name>' failed: <reason>`, or
+`score: …` for a score that the SDK refused at the call. A refused score counts as a failed
+score. Later failures within 10 s share one WARNING: `N more scores failed after the last
+warning`. Run the Verify loop for the spans.

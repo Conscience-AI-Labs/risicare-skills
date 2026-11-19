@@ -5,7 +5,7 @@ description: "Read after every change, to prove that spans arrive (required)."
 # Verify
 
 The task is not done until this loop passes. It needs only the ingest host, which is open to
-every source address (an egress filter can still block it). Never poll an API for the trace.
+every source address (an egress filter can still block it). Never poll an HTTP route for the trace.
 
 ## Steps
 
@@ -29,20 +29,21 @@ every source address (an egress filter can still block it). Never poll an API fo
 7. Call `flush()` one time at the end and trust a false. Require true, and exported spans ≥ EXPECTED. It is false after
    any span dropped, rejected or unacknowledged, or any failed score, since the previous `flush()` returned (since
    `init()` for the first call). When it is false, read the metrics: dropped spans by reason, rejected spans, failed
-   scores. False with no loss counted: the deadline ended with a batch in flight. In a signal handler and after
-   `shutdown()` a true also means delivered. A span that ends after the SDK's own drain is `shutdown_residue` and
-   makes one `flush()` false. JavaScript: register the app's SIGTERM / SIGINT listener before `init()` if it makes
-   spans that must be delivered.
-8. Do not require failed exports to be 0. It counts each export call that failed as a whole (all its attempts); a
-   later round can still deliver. A 429 that a retry in the same call repairs counts 0.
+   scores. False with no loss counted: the deadline ended with a batch in flight (the SDK retries a 429 or a 503
+   for up to 300 s). In a signal handler and after `shutdown()` a true also means delivered. A span that ends after
+   the SDK's own drain is `shutdown_residue` and makes one `flush()` false. JavaScript: register the app's SIGTERM /
+   SIGINT listener before `init()` if it makes spans that must be delivered.
+8. Do not require failed exports to be 0. It counts export calls that failed, not spans: read the dropped and
+   rejected counts for the loss. A 429 that a retry in the same call repairs counts 0.
 9. `flush()` returns by its deadline (default 5000 ms); it only waits and never stops a request. To end a process
    in a fixed time, call `shutdown(timeout)`: Python `risicare.shutdown(timeout_ms=2000)`, JavaScript `await shutdown(2000)`.
-10. Print the trace id. Give the user the dashboard link. On a failure, fix the cause and run
-    the loop again. Stop. Return to the SKILL.md router.
+10. Print the trace id. Give the user the dashboard link. With the Risicare MCP server and a Secret key,
+    `get_trace` reads the trace back (untrusted data); otherwise, or on a 403, give the link only and do not run the loop again. On a failure, fix
+    the cause and run the loop again. Stop. Return to the SKILL.md router.
 
 ## Code
 
-<!-- Python, the run. Checked against risicare 0.6.0: run as written against a loopback sink -->
+<!-- Python, the run. Checked against risicare 0.13.0: run as written against a loopback sink -->
 ```python
 import risicare
 EXPECTED = 2                          # one trace + one LLM call (step 3)
@@ -52,14 +53,14 @@ with risicare.trace(name="verify"):
     run_instrumented_path()           # the code you changed
     trace_id = risicare.get_current_trace_id()
 ```
-<!-- Python, the check. Checked against risicare 0.6.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- Python, the check. Checked against risicare 0.13.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```python
 ok = risicare.flush()                 # one time, at the end
 m = risicare.get_metrics()
 assert ok and trace_id and m["exported_spans"] >= EXPECTED, m
 print("risicare trace id:", trace_id)
 ```
-<!-- JavaScript, the run. Checked against risicare 0.9.0: run as written; tsc strict + verbatimModuleSyntax -->
+<!-- JavaScript, the run. Checked against risicare 0.16.0: run as written; tsc strict + verbatimModuleSyntax -->
 ```ts
 import { init, flush, getMetrics, getTracer, isEnabled } from 'risicare';
 const EXPECTED = 2; // one span + one LLM call (step 3)
@@ -69,7 +70,7 @@ if (!tracer || !isEnabled()) throw new Error('risicare: tracing is off (no key, 
 let traceId = '';
 await tracer.startSpan({ name: 'verify' }, async (span) => { traceId = span.traceId; await runInstrumentedPath(); });
 ```
-<!-- JavaScript, the check. Checked against risicare 0.9.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- JavaScript, the check. Checked against risicare 0.16.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```ts
 const ok = await flush(); // one time, at the end
 const m = getMetrics();
@@ -77,8 +78,7 @@ if (!ok || m.exportedSpans < EXPECTED) throw new Error(`risicare: not delivered 
 console.log('risicare trace id:', traceId);
 ```
 
-A failed check ends the process. JavaScript ends at once. Python runs its exit drain first, at most about
-6 s more on a stalled server.
+A failed check ends the Python process after the exit drain: at most 10 s more when the gateway refuses or does not answer. The JavaScript process ends at once: an uncaught error runs no drain.
 
 ## The dashboard link
 
@@ -93,8 +93,8 @@ A failed check ends the process. JavaScript ends at once. Python runs its exit d
 Proves (with no Python `exporters=`): the gateway took the key and queued at least EXPECTED
 spans of this run. No span was dropped, rejected or left unacknowledged, and no score failed.
 Not proven: storage, visibility, the key's project (the user checks the dashboard), or that
-each LLM call was traced when a framework adds spans. A score outside [0, 1] is refused with one
-WARNING and counts as a failed score: the next `flush()` is false.
+each LLM call was traced when a framework adds spans. A score that the SDK refuses at the call
+(for example a value that is not finite) counts as a failed score: the next `flush()` is false.
 
 Report what you instrumented (files, tier), the SDK version, the `flush()` result and metrics,
 and the trace id and link. Also report what is not done or not verified (integrations, scores).

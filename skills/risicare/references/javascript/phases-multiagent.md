@@ -23,7 +23,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 
 ## Code
 
-<!-- checked against risicare 0.8.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.16.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { traceThink, traceAct, traceDelegate, withPhase, SemanticPhase } from 'risicare';
 

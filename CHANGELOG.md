@@ -3,7 +3,47 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
-## 0.1.1 (unreleased)
+## 0.2.0
+
+Moves the skill to the newest SDK release, `risicare` 0.13.0 (PyPI) and `risicare` 0.16.0 (npm), and teaches what the releases since 0.6.0 / 0.9.0 add. One SDK version is supported: the newest.
+
+- Content capture: the SDKs send prompt and completion text by default. The
+  skill tells you so at setup and shows how to turn it off. It does not change the setting unless you ask.
+- Scores: a value is any finite number, a label or a boolean, with a kind (annotation, eval, feedback, outcome), on a
+  trace, a span or a session. The skill no longer scales values into [0, 1].
+- New: prompts pulled from Risicare (`get_prompt` / `getPrompt`) with a fallback, and the prompt version on each LLM span.
+- New: evaluation runs from your code (`evals.run` / `runDataset`, the pytest plugin) and the CI gate
+  (`risicare eval gate`, with its exit codes).
+- New: API key classes (Ingest and Secret) and the read-only Risicare MCP server, so that your agent can read a trace
+  back when you have added the server. The skill never writes a key into a file that can be committed.
+  The MCP server needs a Secret key to read traces, sessions and agents.
+- New: user, session, release and tags on a trace; webhook signature checks; what each dashboard page is for.
+- Delivery: the SDK retries a rate limit, a server error or a lost connection for up to 300 s for each batch. The
+  troubleshooting table has the new WARNING lines.
+- Older SDKs: `references/older-versions.md` is now a short page with the upgrade steps to the newest release. The
+  steps ask you about content capture first, because the default changed.
+- New in `risicare` 0.12.0 (PyPI) and 0.15.0 (npm): the warning for a refused key says
+  who refused it; `risicare prompts pull | push | status` for prompt files in git (pull and push are not open yet) and
+  `RISICARE_PROMPT_LABEL`; in Python, the prompt version on the LLM spans of LangChain, LangGraph, LlamaIndex, DSPy
+  and LiteLLM inside `prompt.context()`.
+- New in `risicare` 0.13.0 (PyPI) and 0.16.0 (npm): with content capture off, most error text is withheld too
+  (`error_text` / `errorText` sets it apart); the OpenAI Responses API is traced, and in Python also
+  `chat.completions.parse`, more Anthropic calls and google-genai; token counts for raw responses and more providers; one span where
+  some frameworks gave two; the 403 for a missing scope names the key class.
+- Licence: the skill is used under the terms of service agreed between your organization and Conscience Labs
+  Pvt. Ltd.; it no longer names a subscription.
+- The eval gate: use `risicare eval gate`, never a pass rate computed in a script. "Fail under T" is
+  `--min-pass-rate T --strict`. A table shows what the gate decides for each number of cases. `--baseline` needs
+  20 or more cases, and it cannot run on a first release.
+- Agent runs on Claude Code only, with one model (Claude Sonnet), on 2026-11-18: 70 runs. 24 ran on the older SDK pin
+  and an earlier text, 9 of them without the skill. 40 ran with the skill on the newest pin: 36 passed. The gate text and
+  three cases were then corrected. 6 runs of those three cases and the two gate cases followed, and each case passed on
+  its last run. No run on the newest pin compared the skill with no skill. Codex was not run. 11 of the 15 new cases and
+  most older cases have no run on the newest pin.
+  The other checks were the SDK source at the release tags, the published packages, loopback probes of each changed
+  code example, and the replay of the recorded test runs.
+
+## 0.1.1
 
 Moves the skill to the released SDKs: `risicare>=0.6.0` (PyPI) and `risicare@>=0.9.0` (npm). The two are minor releases, so
 `~=0.5.0` and `^0.8.0` do not take them.
@@ -21,7 +61,7 @@ Moves the skill to the released SDKs: `risicare>=0.6.0` (PyPI) and `risicare@>=0
 - Not measured by agent runs: every text change of this release, and the licence text. The checks were loopback probes of each
   changed sentence against the published SDKs, and the replay of the recorded test runs on the new SDK versions.
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 First version of the `risicare` Agent Skill.
 

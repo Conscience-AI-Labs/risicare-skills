@@ -3,7 +3,7 @@
 One skill that teaches a coding agent to add, extend, debug and explain
 [Risicare](https://risicare.ai) tracing in a Python or JavaScript project, and to prove that a trace arrived.
 
-It targets the released SDKs: `risicare>=0.6.0` on PyPI and `risicare@>=0.9.0` on npm.
+It supports one SDK version, the newest release: `risicare` 0.13.0 on PyPI and `risicare` 0.16.0 on npm. For an older install it gives the upgrade steps.
 
 ## Install
 
@@ -31,9 +31,12 @@ Ask your agent, for example:
 - "Add Risicare tracing to this application and confirm a trace arrived."
 - "Audit the Risicare instrumentation in this repository."
 - "What does this Risicare error code mean?"
+- "Pull the support prompt from Risicare, with a fallback."
+- "Run our dataset in CI and block the release when the gate fails."
 
 You need a project API key from the Risicare dashboard. Set it as `RISICARE_API_KEY` in your environment.
-Do not paste it into the chat.
+Do not paste it into the chat. An Ingest key is enough for tracing, scores and prompts. Evaluation runs and the gate
+need a Secret key. The SDKs send prompt and completion text by default; the skill tells you how to turn that off.
 
 ## What is in this repository
 
@@ -53,7 +56,7 @@ team has one.
 
 ## Licence
 
-Proprietary: the Risicare Skill License of Conscience Labs Pvt. Ltd. `LICENSE` has the complete terms. With an
-active Risicare subscription (the private beta included) you may install the skill, keep the installed copy in your
+Proprietary: the Risicare Skill License of Conscience Labs Pvt. Ltd. `LICENSE` has the complete terms. Under the
+terms of service agreed between your organization and Conscience Labs Pvt. Ltd. you may install the skill, keep the installed copy in your
 project's repository, and use its code examples in your applications. The copy in `skills/risicare/LICENSE` installs
 with the skill. The Risicare SDKs keep their own licence.

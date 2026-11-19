@@ -1,6 +1,6 @@
 ---
 name: agents-sessions-python
-description: "Read when the code has named agents or multi-turn conversations: agent identity (tier 2) and sessions (tier 3)."
+description: "Read when the code has named agents or multi-turn conversations: agent identity (tier 2) and sessions (tier 3). Also read to put a user, a release or tags on a trace."
 ---
 # Agents and sessions (Python)
 
@@ -25,7 +25,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.5.1 -->
+<!-- checked against risicare 0.13.0 -->
 ```python
 @risicare.agent(name="planner", role="planner")
 def plan(task): ...
@@ -51,6 +51,9 @@ Async code: use `async with risicare.async_session_context(...)` and
 | A handler whose id argument has another name | `@risicare.session(session_id_arg="sid", user_id_arg="uid")` | Names the arguments to read |
 | A known id outside a function boundary | `with risicare.session_context(session_id, user_id=...)` | The id is required |
 | No id at all, but turns must group | `@risicare.session(auto_generate=True)` | Makes a UUID per call |
+| A user id known inside the trace, with no session | `risicare.set_user(user_id)` | Writes `user.id` on the spans of the current trace. `set_session(id)` does the same for `session.id`; a session context wins over both |
+| A release or build version | `risicare.set_release("2.4.1")` inside the trace, or `init(service_version=...)` for every span | The Releases page groups traces by it |
+| Labels to filter by | `risicare.add_tags(["beta", "eu"])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
 
 ## Common mistakes
 
@@ -59,8 +62,9 @@ Async code: use `async with risicare.async_session_context(...)` and
 | Bare `@risicare.session` on a function with no `session_id` argument | No session; no error (DEBUG log only) | Pass `session_id_arg=`, `session_id=` or `auto_generate=True` |
 | `risicare.session_context()` with no id | `TypeError` | Pass the session id as the first argument |
 | `with risicare.agent(...)` | An error: `agent` is a decorator only | Use `agent_context` for a `with` block |
-| Expecting `service_name` on agent spans | `service.name` is set only on spans outside an agent | Use the agent name to filter |
+| Expecting `service_name` on agent spans | `service.name` is set only on spans outside an agent. The spans of a framework agent turn (OpenAI Agents, CrewAI, AutoGen, a named Pydantic AI agent or LangGraph graph) are inside an agent | Use the agent name to filter |
 | Expecting a new agent id per call from `@agent` | The id is fixed when the decorator is applied | Use `agent_context(agent_id, ...)` when the id changes per call |
+| `set_user`, `set_session`, `set_release` or `add_tags` outside a span | It sets nothing, returns `False` and logs one WARNING | Call it inside the trace |
 | `user_id` passed to `@session(session_id=...)` as an argument | The user id is not read when `session_id=` is given | Use `session_context(session_id, user_id=...)` |
 
 ## Verification

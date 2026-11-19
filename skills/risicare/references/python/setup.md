@@ -14,14 +14,14 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.6.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.13.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.6.0` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.6.0'`. It needs `risicare-core>=0.1.8`; do not pin
+2. Add `risicare>=0.13.0,<0.14` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.13.0,<0.14' 'risicare-core>=0.1.9'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
-   `google-generativeai` and `mistralai`.
+   `google-generativeai`, `google-genai` and `mistralai`.
 4. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, load it with
    `python-dotenv` (`load_dotenv()`) before `risicare.init()`. Check the key without printing it:
@@ -32,11 +32,15 @@ description: "Read when adding Risicare to a service for the first time: install
 7. Group each unit of work in `@risicare.trace` or `with risicare.trace(name=...)`. An LLM call
    outside a trace becomes its own trace.
 8. In a short-lived process, call `risicare.flush()` once before exit.
-9. Run the Verify loop.
+9. Tell the user that the SDK sends prompt and completion text by default, with the tool
+   definitions and the whole message list of OpenAI and Anthropic calls. To keep text in the
+   process: `risicare.init(trace_content=False)` or `RISICARE_TRACE_CONTENT=false`. Do not turn
+   it off unasked. With it off, the SDK withholds most error text, not all of it.
+10. Run the Verify loop.
 
 ## Code
 
-<!-- checked against risicare 0.6.0 -->
+<!-- checked against risicare 0.13.0 -->
 ```python
 import openai
 import risicare
@@ -75,7 +79,8 @@ more positional arguments raises `TypeError`. Pass only what the user asks for, 
 | Key only in a `.env` file | The same WARNING: the SDK does not read `.env` | Load it with `python-dotenv` before `init()` |
 | A second `init()` with other arguments | The new arguments are ignored without an error | Keep one `init()` at process start |
 | `RISICARE_TRACING` set to `off`, `false`, `0`, `no` or an unknown value | Tracing is off. An unknown value logs one WARNING `is not a recognised value, so tracing is OFF` | Unset it, or set `true` |
-| `debug=True` | Whole span payloads printed to stdout, unredacted | Remove it |
+| `debug=True` | Whole span payloads printed to stdout, unredacted, with the prompt text | Remove it |
+| A process that must stop fast (`docker stop` waits 10 s) | The exit drain takes up to 10 s (`shutdown_timeout_s`) when the gateway does not answer | `init(shutdown_timeout_s=...)` with a lower value, only when the user asks |
 | `exporters=[...]` passed to `init()` | WARNING `Custom exporters provided — automatic HttpExporter disabled`; nothing reaches Risicare | Remove it |
 | `flush()` returned `True`, so "spans arrived" | `True` means every accepted span was delivered. It is also `True` when the code made no span | Require exported spans ≥ EXPECTED, and a trace id that is not `None` |
 | `init(key, endpoint, project_id)` written for 0.3.0 | `TypeError: init() takes from 0 to 1 positional arguments` | Pass keywords |
@@ -85,6 +90,7 @@ more positional arguments raises `TypeError`. Pass only what the user asks for, 
 Run the Verify loop. Call `risicare.flush()` one time at the end and trust its boolean. When
 it is `False`, read `risicare.get_metrics()`: `exported_spans` (accepted spans only),
 `rejected_spans`, `failed_scores`, `queue_size`, `dropped_spans` and `dropped_spans_by_reason`
-(`queue_full`, `transport_refused`, `shutdown_residue`, `unacknowledged`). `failed_exports` is
+(`queue_full`, `transport_refused`, `retry_exhausted`, `too_large`, `quota_exceeded`,
+`shutdown_residue`, `unacknowledged`). `failed_exports` is
 not a loss counter. `risicare.get_current_trace_id()` inside the trace gives the id; it is `None`
 when tracing is off.

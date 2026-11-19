@@ -1,6 +1,6 @@
 ---
 name: agents-sessions-javascript
-description: "Read when the code has named agents or multi-turn conversations: agent identity (tier 2) and sessions (tier 3)."
+description: "Read when the code has named agents or multi-turn conversations: agent identity (tier 2) and sessions (tier 3). Also read to put a user, a release or tags on a trace."
 ---
 # Agents and sessions (JavaScript)
 
@@ -30,7 +30,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.8.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.16.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { agent, withAgent, withSession, getTracer } from 'risicare';
 const plan = agent({ name: 'planner', role: 'planner' }, async (task: string) => runPlanner(task));
@@ -53,6 +53,9 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | An agent id from config or a database | `withAgent({ agentId, name, role }, fn)` | Context only, no span. Without `agentId` each call gets a new id `<name>-<16 hex>` |
 | A conversation or chat id in a handler | `withSession({ sessionId, userId }, fn)` | Runs now; emits one `session.end` marker per call |
 | A handler that receives the id as an argument | `session((id: string) => ({ sessionId: id }), fn)` | The resolver derives the options from the call arguments |
+| A user id known inside the trace, with no session | `setUser(userId)` | Writes `user.id` on the spans of the current trace. `setSession(id)` does the same for `session.id`; `withSession` wins over both |
+| A release or build version | `setRelease('2.4.1')` inside the trace, or `init({ serviceVersion })` for every span | The Releases page groups traces by it |
+| Labels to filter by | `addTags(['beta', 'eu'])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
 | `role` values | `orchestrator`, `worker`, `supervisor`, `specialist`, `router`, `aggregator`, `broadcaster`, `critic`, `planner`, `executor`, `retriever`, `validator`, `reviewer`, `custom` | `AgentRole` members; `coordinator` is not one |
 
 ## Common mistakes
@@ -65,6 +68,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | `agent(...)` called per request | A new agent id per request | Wrap once at module scope |
 | `agentRole` in the options | Ignored; the option is `role` | Use `role` |
 | Expecting `metadata`, `version`, `turnNumber` or `parentSessionId` on spans | Stored in context only | Do not rely on them in the dashboard |
+| `setUser`, `setSession`, `setRelease` or `addTags` outside a span | It sets nothing, returns `false` and writes one WARNING | Call it inside the span |
 | Expecting `serviceName` on agent spans | `service.name` is set only on spans outside an agent | Use the agent name to filter |
 
 ## Verification
