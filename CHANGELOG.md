@@ -3,6 +3,28 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.3.0
+
+Moves the skill to the newest SDK release, `risicare` 0.14.0 (PyPI) and `risicare` 0.17.0 (npm). One SDK version is
+supported: the newest.
+
+- The eval gate: "fail under T" is now `risicare eval gate --fail-under T` (new in 0.13.1 / 0.16.1). It compares the
+  observed pass rate with T, with any number of cases, and it is not a proof. `--min-pass-rate T --strict` stays the
+  form for proof, with the table of cases (35 at 0.9).
+- Content capture: by default the SDKs send the arguments of the tool calls of an answer (Python: new for streams;
+  JavaScript: new for every OpenAI and Anthropic answer), and the `is_error` flag of an Anthropic tool result. The
+  names of the first 5 tool calls, their count and the finish or stop reason are sent also with content capture off.
+  The skill tells you so at setup and in the upgrade steps.
+- JavaScript: the `openai` stream helpers (`responses.stream()`, `chat.completions.stream()`) are traced;
+  `traceStreamHelpers: false` turns that off. `flushOnCrash` (Node only, off by default) can send the queue before a
+  crash; the skill gives its limits.
+- Serverless: call `flush()` at the end of each invocation. `shutdown()` in a handler stops every later span of a warm
+  process, and `flush()` still returns true.
+- Python: the line `[risicare] Tracing active` does not prove delivery; a wrong key prints it too. The Verify loop
+  is the proof.
+- Datasets: the skill names the dashboard dialog "Import cases" (a `.csv` or `.jsonl` file). No SDK function and no CLI
+  command imports cases.
+
 ## 0.2.0
 
 Moves the skill to the newest SDK release, `risicare` 0.13.0 (PyPI) and `risicare` 0.16.0 (npm), and teaches what the releases since 0.6.0 / 0.9.0 add. One SDK version is supported: the newest.

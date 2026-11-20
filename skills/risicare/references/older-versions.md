@@ -1,11 +1,11 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.13.0 or npm 0.16.0, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.14.0 or npm 0.17.0, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.13.0 and npm `risicare`
-0.16.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
+One SDK version is supported: the newest release, PyPI `risicare` 0.14.0 and npm `risicare`
+0.17.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
 ## Read the installed version
@@ -20,7 +20,8 @@ Use package metadata, never a constant in the source:
 Say these in your own words before you change code. They are the user's decisions.
 
 - Content. The newest release sends prompt and completion text by default, and for OpenAI and
-  Anthropic calls also the tool definitions, the whole message list and the system prompt. Ask
+  Anthropic calls also the tool definitions, the whole message list, the system prompt and the
+  arguments of the tool calls of the answer. Ask
   whether to send it. To keep it in the process: `trace_content=False`, `traceContent: false` or
   `RISICARE_TRACE_CONTENT=false`.
 - An upgrade can change what is sent and how it is named, also with that switch set:
@@ -34,23 +35,28 @@ Say these in your own words before you change code. They are the user's decision
   - Python frameworks send fewer LLM spans: LlamaIndex helpers are internal spans, and a Pydantic AI
     `run_sync()` or a CrewAI `kickoff_async()` gives one span. A cancel gets no `error.code`. The spans
     of a framework agent turn carry the agent and no `service.name`. Filters and alert rules can change.
-  - New spans and cost appear (the Responses API, the Anthropic helpers, `parse`, google-genai), so
-    counts also go up. On openai 1.40 the `beta.chat.completions.parse` span is named `parse`, not `create`.
+  - New spans and cost appear (the Responses API, the Anthropic helpers, `parse`, google-genai; JavaScript:
+    the `openai` stream helpers, off with `traceStreamHelpers: false`), so counts also go up. On openai 1.40 the `beta.chat.completions.parse` span is named `parse`, not `create`.
+  - From Python 0.14.0 and npm 0.17.0: the arguments of the tool calls of the answer are sent with content on
+    (Python: now also of a stream; JavaScript: of every OpenAI chat, Responses and Anthropic answer). The names,
+    the count and the finish or stop reason are sent also with content off, and no option turns them off. The
+    `is_error` flag of an Anthropic tool result is sent too (content).
+  - JavaScript: a second `init()` also warns for `flushOnCrash` and `traceStreamHelpers`.
   - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or
     on google-genai 0.x (`partially_instrumented`).
   - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or
     `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.13.0, npm 0.16.0 and `risicare-core` 0.1.9 need no paid subscription: the
+  proprietary. Python 0.14.0, npm 0.17.0 and `risicare-core` 0.1.9 need no paid subscription: the
   terms of service of the user's organization apply. `risicare-core` 0.1.8 asks for a paid
-  subscription, and Python 0.13.0 accepts it: install `risicare-core>=0.1.9`.
+  subscription, and Python 0.14.0 accepts it: install `risicare-core>=0.1.9`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.13.0,<0.14' 'risicare-core>=0.1.9'`. JavaScript:
-   `npm install 'risicare@^0.16.0'`. Use the project's package manager. A specifier such as
+2. Python: `pip install -U 'risicare>=0.14.0,<0.15' 'risicare-core>=0.1.9'`. JavaScript:
+   `npm install 'risicare@^0.17.0'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
 3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host.

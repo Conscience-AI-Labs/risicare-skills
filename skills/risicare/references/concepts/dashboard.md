@@ -19,7 +19,7 @@ is by invitation.
 | Prompts | Write, version and promote prompts. A label, for example `production`, points to one version | [prompts](https://risicare.ai/docs/prompts) |
 | Playground | Try a prompt version on one case with the user's own model key. It gives answers, not a verdict | [playground](https://risicare.ai/docs/playground) |
 | Releases | Traces grouped by the release label on the spans, and how each release differs from the one before | [releases](https://risicare.ai/docs/releases) |
-| Datasets | Named sets of cases, with versions and a holdout. Cases come from traces (Add to dataset) | [datasets](https://risicare.ai/docs/evaluations/datasets) |
+| Datasets | Named sets of cases, with versions and a holdout. Cases come from traces (Add to dataset) or from a `.csv` or `.jsonl` file (Import cases, up to 1,000 rows, as one new version) | [datasets](https://risicare.ai/docs/evaluations/datasets) |
 | Runs | The runs that the user's code made, and hosted runs: pass rate, verdict against a baseline, the gate result | [evaluations](https://risicare.ai/docs/evaluations) |
 | Scores | The page of one score name, the judge agreement card and the labelling queue. Opened from a score on a trace | [scores](https://risicare.ai/docs/evaluations/scores) |
 | Alerts | Rules that check one metric against a threshold, and the history of firings | [alerts](https://risicare.ai/docs/alerts) |
@@ -35,7 +35,8 @@ is by invitation.
   server. Webhooks: only the page. Make and change both on the page.
 - Prompts: the user writes, versions and promotes them on the Prompts page. A key can only pull
   a prompt version.
-- Datasets: the user makes cases on the Datasets page or from a trace. No SDK function makes one.
+- Datasets: the user makes cases on the Datasets page, from a trace, or with Import cases (a `.csv` or `.jsonl`
+  file, also a Risicare export). No SDK function and no CLI command makes or imports one.
 - Runs from code start in the user's code. A person can also start a hosted run on the Prompts compare page. It needs the project switch for hosted runs (off by default; an owner or admin turns it on) and a team model connection, and it sends the prompt text and the cases to that provider.
 - The project's content setting, which decides if prompt and completion text is stored.
 

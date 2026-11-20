@@ -15,9 +15,9 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version with `npm ls risicare --depth=0` (exit 1 and `(empty)` means "not
    installed") or from the lockfile. Never `require('risicare/package.json')`: the package does
-   not export it. If the version is older than 0.16.0: Stop. Return to the SKILL.md router.
-2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.16.0'`
-   (npm writes `^0.16.0`).
+   not export it. If the version is older than 0.17.0: Stop. Return to the SKILL.md router.
+2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.17.0'`
+   (npm writes `^0.17.0`).
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
@@ -33,14 +33,16 @@ description: "Read when adding Risicare to a service for the first time: install
 8. In a short-lived process, `await flush()` before exit. It waits at most 5000 ms by default
    (`flush(timeoutMs)`). It only waits: it never stops a request that is already sent.
 9. Tell the user that `patchOpenAI` and `patchAnthropic` send prompt and completion text by
-   default, with the tool definitions and the whole message list. To keep text in the process:
+   default, with the tool definitions, the whole message list and the arguments of the tool calls
+   of the answer (also of a stream and of the `openai` stream helpers). Tool-call names, their count
+   and the finish or stop reason are sent also with content off. To keep text in the process:
    `init({ traceContent: false })` or `RISICARE_TRACE_CONTENT=false`. Do not turn it off unasked.
    With it off, the SDK withholds most error text, not all of it.
 10. Run the Verify loop.
 
 ## Code
 
-<!-- checked against risicare 0.16.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.17.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import OpenAI from 'openai';
 import { init, flush, getTracer } from 'risicare';
@@ -63,8 +65,8 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 
 | If code shows | Add | Why |
 |---|---|---|
-| A serverless handler (Lambda, a Vercel Node function) | `await flush()` before the handler returns | Deliver before the handler returns. `flush()` returns within its timeout (default 5000 ms) |
-| `process.exit()`, or a crash path | `await flush()` or `await shutdown()` before it | `process.exit()` skips the exit drain. An uncaught exception or rejection sends no spans: KNOWN-ISSUE (risicare-sdk #66) |
+| A serverless handler (Lambda, a Vercel Node function) | `init()` once at module level, and `await flush()` before each invocation returns. Never `shutdown()` in the handler | `flush()` returns within its timeout (default 5000 ms). A warm process runs the next invocation with the same SDK. After `shutdown()` it makes no span: nothing counts the loss, and `flush()` returns `true` |
+| `process.exit()`, or a crash path | `await flush()` or `await shutdown()` before it | `process.exit()` skips the exit drain. By default an uncaught exception, or an unhandled rejection that ends the process, sends no spans. `init({ flushOnCrash: true })` or `RISICARE_FLUSH_ON_CRASH=true` (Node only, off by default) tries to send the queue first: set it only when the user asks. It sends only to an IP endpoint, or to a host name after one successful export (plain `http`: only a loopback address), so a crash before the first export can send nothing. It waits at most 2,000 ms when no other code handles the error; when other code (Sentry, PM2, a listener) handles it, it does not wait. With a policy that allows only the private path (an `/etc/hosts` or `hostAliases` entry), keep it off: KNOWN-ISSUE (risicare-sdk #228) |
 | A process that must stop in a fixed time | `await shutdown(timeoutMs)` | Only `shutdown()` stops an export. After `flush()` returned `false`, a stalled export kept Node alive for up to about 20 s |
 | Its own `SIGTERM` handler | Register it before `init()` if it makes spans that must be delivered. In it, `await flush()`, then read `getMetrics()` | The listener runs once in both orders, and its exit code stands. `flush()` in it waits for the SDK's own drain, and `true` means delivered. A span that the listener ends after the drain is `shutdown_residue`: one `flush()` is `false`. An early `process.exit()` cuts the drain |
 | Next.js, Cloudflare Workers, Vercel Edge, Deno Deploy | Ask the user; Node runtime only | No test or doc covers these runtimes |
@@ -79,10 +81,11 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 | Calls on the original client | Not traced | Use the object that `patchOpenAI(...)` returns |
 | `import risicare from 'risicare'` | `SyntaxError` at load (ESM); `tsc` error TS1192 | Use named imports, or `import * as risicare` |
 | `import { Span, Tracer } from 'risicare'` | `tsc` error TS1484 with `verbatimModuleSyntax`. Plain JavaScript: `SyntaxError` at load (ESM), `undefined` (CommonJS) | Always `import type { Span, Tracer } from 'risicare'` |
-| `flush()` or `shutdown()` without `await`, then `process.exit()` or a serverless return | The last spans are lost | `await` both |
+| `flush()` without `await` before a serverless return, or `flush()` / `shutdown()` without `await` before `process.exit()` | The last spans are lost | `await` it |
+| `await shutdown()` in a serverless handler | Only the first invocation of a warm process is traced. The SDK counts no loss, and `flush()` is `true` | `await flush()` at the end of each invocation. `shutdown()` only where the process ends |
 | A short `flush(timeoutMs)` to end the process fast | `false`, and a stalled export keeps Node alive | `await shutdown(timeoutMs)` |
 | `RISICARE_TRACING` set to a value other than `true 1 yes on false 0 no off` | Tracing off; one stderr WARNING names the value | Unset it, or set `true` |
-| A second `init()` with other options | The first call wins. A `console.warn` only when `apiKey`, `endpoint`, `environment`, `serviceName`, `serviceVersion`, `sampleRate`, `traceContent` or `errorText` differ; other options are ignored silently | Keep one `init()` at process start |
+| A second `init()` with other options | The first call wins. A `console.warn` only when `apiKey`, `endpoint`, `environment`, `serviceName`, `serviceVersion`, `sampleRate`, `traceContent`, `errorText`, `flushOnCrash` or `traceStreamHelpers` differ; other options are ignored silently | Keep one `init()` at process start |
 | `exporters: [...]` passed to `init()` | Ignored without a message | Remove it |
 
 ## Verification

@@ -6,10 +6,9 @@ description: "Read when the user wants to run a dataset through the code with ch
 
 ## Prerequisites
 
-- `risicare` 0.16.x. A SECRET key in `RISICARE_API_KEY`: an Ingest key gets a 403 that names the scope. The user makes the key in the dashboard and keeps it in the CI secret store.
-- A dataset exists in the project. The user makes it in the dashboard (Datasets, or Add to dataset on a trace). The SDK has no function and no command that makes a dataset or adds a case. The dashboard exports cases as a `.jsonl` file, one case on each line.
-- Tracing is on, with no `sampleRate` below 1. Each trial is one trace.
-- The helper runs the user's function and checks in the user's process. It runs no model and no judge of its own. With content capture off it still sends the error of a trial and the message of a check that raises: KNOWN-ISSUE (risicare-sdk #210).
+- `risicare` 0.17.x. A SECRET key in `RISICARE_API_KEY`: an Ingest key gets a 403 that names the scope. The user makes the key in the dashboard and keeps it in the CI secret store.
+- A dataset exists in the project. The user makes it in the dashboard (Datasets, Add to dataset on a trace, or Import cases with a `.csv` or `.jsonl` file). The SDK has no function and no command that makes a dataset or adds a case. The dashboard exports cases as a `.jsonl` file, one case on each line.
+- Tracing is on, with no `sampleRate` below 1. Each trial is one trace. The helper runs the user's function and checks in the user's process. It runs no model and no judge of its own. With content capture off it still sends the error of a trial and the message of a check that raises: KNOWN-ISSUE (risicare-sdk #210).
 
 ## Steps
 
@@ -17,15 +16,15 @@ description: "Read when the user wants to run a dataset through the code with ch
 2. Write the function under test: it takes a `Case` (`id`, `input`, `expected`, `metadata`, `failureClass`, `split`) and returns the output. It may be async.
 3. Write the checks: `defineCheck({ name, fn })`. `fn(case, output, traceId)` returns `true` or `false` (not 1 or 0): the default `valueType`. A number or a label needs `valueType` (see the table), or the check gives no result and a required check then fails each trial.
 4. `await runDataset({ dataset, fn, checks, trials })` from `risicare/evals` (Python: `evals.run(function=...)`). Add `release` with the build version: the gate compares releases.
-5. In CI, run `npx risicare eval gate` after the run, in the same directory. It reads `risicare-run.json`, which the run wrote. Use the gate. Never compute a pass rate in a script, and never decide on `pass_rate` from `--json`. Give the gate a criterion: with none it passes every closed run, and prints a WARNING on stderr (the exit code does not change). The api judges a line by the 95 % interval of the rate over the cases, not by the rate (the table of cases is below):
-   - `--min-pass-rate T` fails (exit 100) only a rate that is proven under T. A rate that is not proven either way is `unclear`, and it passes (exit 0).
-   - If the user asks the step to fail under T, write `--min-pass-rate T --strict`. It passes only a rate that is proven at T or over (an `unclear` line exits 101), so a good run that the cases cannot prove fails too. Then tell the user how many cases it needs, all passing (35 at 0.9; the table of cases below); with fewer cases, it fails every run.
-   - `--baseline release:LABEL` (or a run id) fails a proven drop. It compares the cases that both runs decided and whose content did not change, and it needs 20 or more of them. With fewer it gives no verdict (exit 101 `too_few_cases`), but a line that is missed with proof still fails (exit 100), unless the run lost more than 10 % of its trials or is not closed. On the first release no completed run of LABEL is on the dataset: the api answers 404 `baseline_not_found`, and the gate exits 1, also with `--allow-no-verdict`. Gate the first release with a line only, and add `--baseline` from the next release on.
-6. Ask the user before you execute a run: it calls the user's model for each case and trial and writes a run and scores into the project. Report the run id, `run.summary` and the gate code, and compute no pass rate yourself.
+5. In CI, run `npx risicare eval gate` after the run, in the same directory. It reads `risicare-run.json`, which the run wrote. Use the gate. Never compute a pass rate in a script, and never decide on `pass_rate` from `--json`. Give the gate a criterion: with none it passes every run, also a run that is not closed, and prints a WARNING on stderr (the exit code does not change). Choose the criterion:
+   - If the user asks the step to fail under T, write `--fail-under T`. It compares the observed pass rate of the run with T: exit 100 under T, exit 0 on T or over it, with any number of cases. The rate is the passed trials over all the planned trials, so a trial with no result counts as not passed. A run that is not closed gives 101, and so does a dev run with `--require-holdout` when the rate is not under T. It is an observed result, not a proof: tell the user so. T is a decimal from 0 to 1, with no sign and at most 9 decimals. With `--min-pass-rate`, `--min-pass-all`, `--baseline`, `--max-drop`, `--strict` or `--allow-no-verdict` it exits 2 and sends no request.
+   - If the user asks for proof, write `--min-pass-rate T --strict`. The api judges the line by the 95 % interval of the rate over the cases, not by the rate. It passes only a rate that is proven at T or over (an `unclear` line exits 101). So a good run that the cases cannot prove fails too. Tell the user how many cases it needs, all passing (35 at 0.9; the table of cases below). Without `--strict`, it fails (exit 100) only a rate that is proven under T, and an `unclear` line passes (exit 0).
+   - `--baseline release:LABEL` (or a run id) fails a proven drop. It compares the cases that both runs decided and whose content did not change, and it needs 20 or more of them. With fewer it gives no verdict (exit 101 `too_few_cases`), but a line that is missed with proof still fails (exit 100), unless the run lost more than 10 % of its trials or is not closed. On the first release no completed run of LABEL is on the dataset: the api answers 404 `baseline_not_found`, and the gate exits 1, also with `--allow-no-verdict`. Gate the first release with `--fail-under T` or a line only, and add `--baseline` from the next release on.
+6. Ask the user before you execute a run: it calls the user's model for each case and trial and writes a run and scores into the project. Report the run id, `run.summary` and the gate code, and compute no pass rate yourself. With `--fail-under`, report the value of the `fail_under` line that the gate prints, not `pass_rate`: `pass_rate` is over the decided cases only.
 
 ## Code
 
-<!-- checked against risicare 0.16.0: tsc strict + verbatimModuleSyntax; run against a loopback sink with a Secret key; the `--baseline` line is not run (no loopback server serves it) -->
+<!-- checked against risicare 0.17.0: tsc strict + verbatimModuleSyntax; run against a loopback sink with a Secret key; the `--baseline` line is not run (no loopback server serves it) -->
 ```ts
 import { runDataset, defineCheck } from 'risicare/evals';
 import type { Case } from 'risicare/evals';
@@ -41,6 +40,7 @@ const run = await runDataset({
 console.log(run.id, run.summary['pass_rate'], run.summary.scorePostFailed);
 ```
 ```
+npx risicare eval gate --fail-under 0.9                              # observed: fails under 0.9 at any number of cases
 npx risicare eval gate --min-pass-rate 0.9 --strict                  # passes only from 35 cases that all pass (the table)
 npx risicare eval gate --baseline release:2.4.0 --min-pass-rate 0.9  # 20 or more cases: blocks a proven drop or a proven miss only
 ```
@@ -52,7 +52,7 @@ npx risicare eval gate --baseline release:2.4.0 --min-pass-rate 0.9  # 20 or mor
 | A numeric grader | `defineCheck({ name: 'tone', fn, valueType: 'numeric', threshold: 0.7 })` | A required numeric check needs a threshold |
 | A label, not a pass or fail | `valueType: 'categorical', required: false` | A categorical check never decides a trial |
 | A judge model in the check | `judge: { model, version, promptHash }` | The identity goes on each score |
-| A check that could not decide (judge error, timeout) | Return `{ failed: true, comment }` | When the check is required, the trial counts as failed, out of every rate. It is not a 0 |
+| A check that could not decide (judge error, timeout) | Return `{ failed: true, comment }` | When the check is required, the trial counts as failed: it is out of `pass_rate` and the proof lines, and `--fail-under` counts it as not passed. It is not a 0 |
 | A result that the user's system knows | `scoreKind: 'outcome'` on the check | The default kind is `eval` |
 | A prompt pulled with `getPrompt` | `runDataset({ ..., prompt })` | Binds the run to that version. A 422 `prompt_hash_mismatch` stops the run: pull again |
 | vitest or jest in the project | One `runDataset` call in `beforeAll`, then assertions on `run.results` | No test-runner plugin exists for JavaScript. Python has a pytest plugin |
@@ -60,17 +60,17 @@ npx risicare eval gate --baseline release:2.4.0 --min-pass-rate 0.9  # 20 or mor
 | A run that the caller must be able to stop | `signal` (an `AbortSignal`) | The run closes as `cancelled` and rejects with `RisicareEvalError` |
 | The final check before a release | `split: 'holdout'`, and `--require-holdout` on the gate | A key reads holdout cases only while that run is open |
 
-Gate options: `--run ID`, `--baseline RUN_ID|release:LABEL`, `--max-drop X`, `--min-pass-rate T`, `--min-pass-all T`, `--require-holdout`, `--strict`, `--allow-no-verdict`, `--json`. The numbers are from 0 to 1. The api computes the verdict; the command prints it. Help: `npx risicare eval gate --help` (`npx risicare --help` names the two commands).
+Gate options: `--run ID`, `--fail-under T`, `--baseline RUN_ID|release:LABEL`, `--max-drop X`, `--min-pass-rate T`, `--min-pass-all T`, `--require-holdout`, `--strict`, `--allow-no-verdict`, `--json`. The numbers are from 0 to 1. The api computes the verdict; the command prints it. Help: `npx risicare eval gate --help` (`npx risicare --help` names the two commands).
 
 | Exit code | Meaning | In CI |
 |---|---|---|
 | 0 | The gate passed | Go on |
-| 1 | Could not decide: no key, a network error, 401, 403, a 5xx, an unknown run, a `--baseline` release with no completed run | Fix the job. It is not a regression |
-| 2 | Usage error: a bad option, or no `--run` and no usable `risicare-run.json` | Fix the command |
-| 100 | A criterion is missed, with proof (also beside a reason such as `too_few_cases`) | Block the release |
-| 101 | No verdict (for example `too_few_cases`), or an unclear criterion under `--strict` | Not a pass. Tell the user the reason that the command prints |
+| 1 | Could not decide: no key, a network error, 401, 403, a 5xx, an unknown run, a `--baseline` release with no completed run, a `--fail-under` answer that the command cannot use | Fix the job. It is not a regression |
+| 2 | Usage error: a bad option, `--fail-under` with a proof option, or no `--run` and no usable `risicare-run.json` | Fix the command |
+| 100 | A criterion is missed: with proof (also beside a reason such as `too_few_cases`), or observed under `--fail-under` | Block the release |
+| 101 | No verdict (for example `too_few_cases`, or a run that is not closed), or an unclear criterion under `--strict` | Not a pass. Tell the user the reason that the command prints |
 
-The table of cases: `--min-pass-rate 0.9`, one trial for each case, and the number of cases that pass for each result. The interval depends on the rate and the number of cases only: more trials do not narrow it. Before `--strict` can pass, a line needs this many cases, all passing: 16 at 0.8, 35 at 0.9, 73 at 0.95. With fewer cases no line both fails a run under T and passes a good run: `--strict` fails every run, and without it the gate blocks only a proven miss. Tell the user, and offer more cases or a lower line: with n cases that all pass, the highest line that is met is n / (n + 1.96²): 0.565 for 5 cases, 0.722 for 10, 0.838 for 20.
+The table of cases: `--min-pass-rate 0.9`, one trial for each case, and the number of cases that pass for each result. The interval depends on the rate and the number of cases only: more trials do not narrow it. Before `--strict` can pass, a line needs this many cases, all passing: 16 at 0.8, 35 at 0.9, 73 at 0.95. With fewer cases no proof line both fails a run under T and passes a good run: `--strict` fails every run, and without it the gate blocks only a proven miss. Tell the user, and offer `--fail-under T` (observed, not proven), more cases or a lower line: with n cases that all pass, the highest line that is met is n / (n + 1.96²): 0.565 for 5 cases, 0.722 for 10, 0.838 for 20.
 
 | Cases | Missed: exit 100 | Unclear: exit 0, with `--strict` 101 | Met: exit 0 |
 |---|---|---|---|

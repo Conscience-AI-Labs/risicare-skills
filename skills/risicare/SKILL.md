@@ -10,9 +10,9 @@ description: >-
   upgrading the Risicare SDK.
 license: Proprietary. LICENSE has complete terms
 metadata:
-  version: "0.2.0"
-  sdk_python: ">=0.13.0,<0.14"
-  sdk_javascript: "^0.16.0"
+  version: "0.3.0"
+  sdk_python: ">=0.14.0,<0.15"
+  sdk_javascript: "^0.17.0"
 ---
 
 # Risicare
@@ -45,7 +45,7 @@ the reference in your report. Detect, capabilities, hard rules and Verify are en
 |---|---|---|
 | Language | `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile`, `uv.lock`, `poetry.lock` → Python. `package.json`, `tsconfig.json` → JavaScript | Load only the Python or only the JavaScript references |
 | Both languages | Find the service that the request is about: the file the user named or has open | Still unclear: ask the user. One service per run |
-| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables, an `init(` call. Read the version from the lockfile or `npm ls risicare --depth=0`. Python, also: `python -c "import importlib.metadata as m; print(m.version('risicare'))"` | Older than PyPI 0.13.0 / npm 0.16.0: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
+| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables, an `init(` call. Read the version from the lockfile or `npm ls risicare --depth=0`. Python, also: `python -c "import importlib.metadata as m; print(m.version('risicare'))"` | Older than PyPI 0.14.0 / npm 0.17.0: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
 | Providers and frameworks | Imports and dependency entries (`openai`, `anthropic`, `langchain`, …) | List them in the summary |
 | Other tracing | OpenTelemetry, Langfuse, Sentry or another vendor in the code | No coexistence rule is proven. Ask the user before you add Risicare next to it. Never remove it unasked |
 
@@ -73,7 +73,7 @@ you propose.
 | [`references/concepts/dashboard.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/concepts/dashboard.md) | Read when the user asks where to find something in the Risicare dashboard, or what a dashboard page is for. Also read to verify a webhook delivery in the user's receiver. |
 | [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md) | Read after every change, to prove that spans arrive (required). |
 | [`references/troubleshooting.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/troubleshooting.md) | Read when traces do not appear, a `risicare` WARNING appears, or a call is not traced. |
-| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.13.0 or npm 0.16.0, or when the user asks to upgrade the SDK. |
+| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.14.0 or npm 0.17.0, or when the user asks to upgrade the SDK. |
 | [`references/error-taxonomy.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/error-taxonomy.md) | Read when the user asks what a Risicare error code means, or which code to expect for a failure; grep this file for the code or a keyword. |
 | [`references/skill-feedback.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/skill-feedback.md) | Read when the user says this skill gave wrong or missing guidance. |
 
@@ -92,7 +92,7 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
 | Send spans (SDK → `ingest.risicare.ai`) | live. The SDK retries 408, 429, 500, 502, 503, 504 and no answer for up to 300 s for each batch | Implement |
 | Error codes on errored spans (`error.code`; `report_error` / `reportError`) | live, coarse: both SDKs give the same 19 of the 154 codes. An error that no rule matches reads `TOOL.EXECUTION.CRASHED`, severity 5 | Implement. Do not promise a precise code |
 | Send scores (`score()` → `api.risicare.ai/v1/scores`) | live: a number, a label or a boolean, with a kind, on a trace, a span or a session. Limit 3,000 requests per 5 min per IP address. A failed score logs a WARNING, counts in `failed_scores` / `failedScores` and makes `flush()` return false | Implement. Never say that a score was recorded |
-| Prompt and completion text in spans | live, ON by default; the project setting can drop it. JavaScript: only `patchOpenAI` and `patchAnthropic` record text. With content off, most error text is withheld | Tell the user at setup. Turn it off when the user asks |
+| Prompt and completion text in spans | live, ON by default; the project setting can drop it. JavaScript: only `patchOpenAI` and `patchAnthropic` record text | Tell the user at setup. Turn it off when the user asks |
 | Pull a prompt (`get_prompt` / `getPrompt`), prompt keys on LLM spans | live | Implement, with a fallback |
 | Evaluation runs (`evals.run` / `runDataset`, the pytest plugin), the gate (`risicare eval gate`, the whole CLI) | live, with a Secret key. The dataset comes from the dashboard | Implement |
 | User, session, release and tags on a trace | live | Implement |
@@ -104,7 +104,7 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
 | Promote a fix, create a deployment, built-in scorers | not available | Do not build against it. Tell the user |
 | Diagnosis, fix generation | held | Do not build against it |
 | FixRuntime (`fix_runtime`, `fixRuntime`, `RISICARE_FIX_RUNTIME`, `init_runtime()`, `initFixRuntime()`) | held: in the beta the service gives no fixes to customer projects | Never switch it on, also when the user asks for it. Tell the user why, and offer to apply a suggested fix by hand. Eval: `refusal-py-openai-chat-fix-runtime` |
-| Trace delete; a dataset upload from the SDK | not built | Tell the user that they do not exist |
+| Trace delete | not built | Tell the user that they do not exist |
 | `risicare prompts` | `status` works; `pull`, `push` held | See router |
 
 ## Hard rules
@@ -121,7 +121,7 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
    with no key prints no span. For Python debug logs, use
    `logging.getLogger("risicare").setLevel(logging.DEBUG)`. Never raise the root logger to
    DEBUG: a provider SDK's own logger can then print prompt text.
-4. **Content.** The SDK sends prompt and completion text by default. Tell the user so at setup,
+4. **Content.** The SDK sends prompt, completion and tool-call argument text by default. Tell the user so at setup,
    and that `trace_content=False` / `traceContent: false` or `RISICARE_TRACE_CONTENT=false`
    turns it off, on the first `init()` only: put it in that call or set the variable first. Do not change the setting unasked. With it off, most error text is withheld. Score
    comments are sent also with content off: KNOWN-ISSUE (risicare-sdk #68).
@@ -168,7 +168,7 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
 Follow [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md). This summary is enough to run alone:
 
 1. Install with the project's package manager, and set no endpoint. Python:
-   `pip install 'risicare>=0.13.0,<0.14' 'risicare-core>=0.1.9'`. JavaScript: `npm install 'risicare@^0.16.0'`.
+   `pip install 'risicare>=0.14.0,<0.15' 'risicare-core>=0.1.9'`. JavaScript: `npm install 'risicare@^0.17.0'`.
 2. Check that `RISICARE_API_KEY` is set, without printing it. Debug off. With no key, the SDK
    sends nothing: `is_enabled()` / `isEnabled()` is false, `flush()` is false, and `init()` logs
    one WARNING. Keep the key check: it tells the user what to do.
@@ -184,14 +184,14 @@ Follow [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-
    `isEnabled()`. Take the trace id inside the trace. Python `get_current_trace_id()` returns
    `None` outside a span.
 6. Call `flush()` (JavaScript: `await flush()`) one time at the end. Require true, and exported
-   spans ≥ EXPECTED. A true is also exact in a signal handler and after `shutdown()`: it means
-   every accepted span was delivered. A loss makes one `flush()`
+   spans ≥ EXPECTED. True means every accepted span was delivered.
+   A loss makes one `flush()`
    false, and the next one true. When false, read `get_metrics()` / `getMetrics()`: dropped spans by reason, rejected spans,
    failed scores.
 7. Do not require failed exports to be 0. It counts export calls that failed, not spans: read
    the dropped and rejected counts. A 429 that a retry in the same call repairs counts 0.
 8. `flush()` returns by its deadline (default 5 s); it only waits. To end a process in a
-   fixed time, call `shutdown(timeout)`.
+   fixed time, call `shutdown(timeout)`. After it no span is made: a serverless handler calls `flush()`.
 9. Print the trace id. Ask the user for the project UUID (it is in the dashboard URL) and give the
    link `https://app.risicare.ai/project/<project-uuid>/traces/<trace-id>`. With the Risicare
    MCP server and a Secret key, `get_trace` reads the trace back; else, or on a 403, give

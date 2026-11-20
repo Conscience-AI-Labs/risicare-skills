@@ -25,7 +25,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.13.0 -->
+<!-- checked against risicare 0.14.0 -->
 ```python
 import risicare
 risicare.init()
@@ -55,11 +55,11 @@ state = risicare.get_instrumented_modules()["anthropic"]["state"]   # "instrumen
 | LangGraph (`langgraph`) | verified | As LangChain, plus one graph span per `invoke()`, `stream()` or `astream()` |
 | LlamaIndex (`llama_index`) | verified | Its spans join the enclosing trace, session and agent. Outside a trace, each top-level step (index build, query) is its own trace. One `llamaindex.llm` span per model request, with the tokens. A helper around the call (`predict`, `structured_predict`) is an internal `llamaindex.component/...` span. Suppresses the provider span, also in a stream. A stream span ends when the stream ends |
 | Instructor (`instructor`) | known defect | Two `instructor.create/<Model>` spans per call, plus the provider span |
-| Pydantic AI (`pydantic_ai`) | known defect | One agent span per `run()`, `run_sync()` or `run_stream()`, with the run's token totals, plus the provider spans. Tools have no span: KNOWN-ISSUE (risicare-sdk #84) |
+| Pydantic AI (`pydantic_ai`) | known defect | One agent span per `run()`, `run_sync()` or `run_stream()`, with the run's token totals, plus the provider spans. Tools have no span: KNOWN-ISSUE (risicare-sdk #123) |
 | CrewAI (`crewai`) | known defect | `Crew.kickoff`, `kickoff_async`, `akickoff` and agent task runs: one crew span, one agent span per task, plus the provider spans with their token counts. A crew restored from a checkpoint gives two nested crew spans: KNOWN-ISSUE (risicare-sdk #184) |
 | AutoGen (`autogen_agentchat`) | verified | `team.run()` gives one `autogen.agent/<name>/turn` span per turn. A bare `import autogen_agentchat` logs an `attached-inert` WARNING until `autogen_agentchat.agents` is imported |
 | OpenAI Agents SDK (`agents`) | verified | Any module named `agents`, also the user's own, triggers it. One agent span per run (also `run_streamed`), plus the provider spans. Its default model calls the Responses API |
-| LiteLLM (`litellm`) | verified | Suppresses the provider span. A fallback gives one error span and one ok span, in one trace. A stream span is made after the stream ends: KNOWN-ISSUE (risicare-sdk #58) |
+| LiteLLM (`litellm`) | verified | Suppresses the provider span. A fallback gives one error span and one ok span, in one trace. A stream read to its end is in the next `flush()`. Its token counts need `stream_options={"include_usage": True}` |
 | DSPy (`dspy`) | verified | One `dspy.lm` span per LM call, plus module spans. A WARNING that the `litellm` hooks are `attached-inert` is expected |
 | OpenTelemetry bridge (`init(otel_bridge=True)`) | known defect | With `opentelemetry-sdk` 1.45 and an SDK `TracerProvider`, every OpenTelemetry span end raises `AttributeError`. Without a `TracerProvider`, nothing is bridged. Do not turn it on. Tell the user |
 
@@ -73,7 +73,7 @@ LlamaIndex workflow agents put the agent of each turn on its spans. These spans 
 | `from ollama import chat` before `init()` | That bound name stays untraced | Call `ollama.chat(...)` through the module |
 | Reading `get_instrumented_modules()` as proof | `instrumented` means that a patch landed. `attempted` means that the SDK cannot tell. `pending` and `attached-inert` mean no hook is on the call path yet. `partially_instrumented` (with a WARNING) means a fallback patch | Prove tracing only by a span that arrives |
 | Prompt text is in spans, and the user did not expect it | Content capture is on by default: provider and framework spans carry prompt and completion text | Tell the user. `trace_content=False` turns it off; the project content setting can drop it too |
-| User data in a tool name | Tool-call names, the count and the finish reason are sent also with content off | Keep user data out of tool names |
+| User data in a tool name | Tool-call names, the count and the finish or stop reason are sent also with content off, also for a stream | Keep user data out of tool names |
 | A generator that holds an open Risicare block (trace, session, agent, phase), not read to its end (`async for ... break`) | Later spans in that task join one trace: KNOWN-ISSUE (risicare-sdk #64) | Read it to its end inside the span, or close it there (`contextlib.aclosing`) |
 | A provider stream not read to its end and not closed (`for ... break`) | Its LLM span is exported only at `shutdown()` or at exit, with `stream.end_reason` = `shutdown`; a `flush()` before that does not have it | Read the stream to its end, or call `stream.close()` |
 

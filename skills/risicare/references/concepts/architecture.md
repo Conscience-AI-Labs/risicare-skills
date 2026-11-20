@@ -64,14 +64,18 @@ by reason (`unacknowledged`: the answer does not account for the span).
 - With capture on, an OpenAI or Anthropic call also sends the tool definitions, the system
   instructions and the whole message list (`gen_ai.tool.definitions`,
   `gen_ai.system_instructions`, `gen_ai.input.messages`; the list is cut at 49,152 bytes,
-  `max_input_messages_bytes` / `maxInputMessagesBytes`, 1,024 to 65,535). Python: the framework
-  integrations send text too. JavaScript: only `patchOpenAI` and `patchAnthropic` send text.
+  `max_input_messages_bytes` / `maxInputMessagesBytes`, 1,024 to 65,535). The `is_error` flag of an Anthropic tool
+  result stays in that list. The arguments of the tool calls of the answer, also of a stream, are content too
+  (`gen_ai.completion.0.tool_calls.{j}.arguments`: the first 5 calls, each cut at 10,000 characters, after `mask`; the two SDKs can write the same
+  arguments with other spacing and other escapes, so parse them, do not compare the text).
+  Python: the framework integrations send text too. JavaScript: only `patchOpenAI` and `patchAnthropic` send text,
+  also from the `openai` stream helpers.
 - To keep text in the process: `init(trace_content=False)`, `init({ traceContent: false })` or
   `RISICARE_TRACE_CONTENT=false`. The argument wins over the variable. Then provider spans
   carry no text, and a content attribute set by hand becomes `<risicare:content-omitted>`.
   The project setting acts after the text has left the process.
 - With content off, the SDK withholds most error text: the status message, the exception messages and their copies in a stack, `error.message`, `exception.message` and `error.stack`. The type, `error.code`, the status and the stack frames stay. `error_text=True` / `errorText: true` sends the text, which can repeat the prompt: set it only when the user asks.
-- Sent also with content off: tool-call names, the tool count, the finish reason, the request parameters, the prompt keys (`risicare.prompt.*`) and a score comment: KNOWN-ISSUE (risicare-sdk #68). Error text that still leaves the process: the error of an evaluation trial and the message of a check that raises: KNOWN-ISSUE (risicare-sdk #210); a line with the exact shape of a stack frame, and the source line after a Python frame (a literal in a `raise` line); the attributes `error`, `error.details` and `exception`: KNOWN-ISSUE (risicare-sdk #206); an attribute that the code sets under another key; and all of it when `RISICARE_ERROR_TEXT=true` is in the environment and the code sets only `trace_content=False`. Keep user data out of tool names and error messages.
+- Sent also with content off: the names of the first 5 tool calls, the tool count and the finish or stop reason (also of a stream; no option turns them off), the request parameters, the prompt keys (`risicare.prompt.*`) and a score comment: KNOWN-ISSUE (risicare-sdk #68). Error text that still leaves the process: the error of an evaluation trial and the message of a check that raises: KNOWN-ISSUE (risicare-sdk #210); a line with the exact shape of a stack frame, and the source line after a Python frame (a literal in a `raise` line); the attributes `error`, `error.details` and `exception`: KNOWN-ISSUE (risicare-sdk #206); an attribute that the code sets under another key; and all of it when `RISICARE_ERROR_TEXT=true` is in the environment and the code sets only `trace_content=False`. Keep user data out of tool names and error messages.
 - The SDK does no PII redaction (`mask=` / `mask` is an optional callback). The server does.
 - At a first setup, tell the user that text is sent by default, and how to turn it off. Turn
   it off when the user asks. A Secret key can read stored text back through the MCP server.
@@ -82,7 +86,7 @@ by reason (`unacknowledged`: the answer does not account for the span).
   table knows, the server price wins over a cost that the span carries. For an unknown model, a
   sent cost is kept; with none, the fallback price applies, marked "estimated".
 - Cached and reasoning token counts are sent for OpenAI, Anthropic, Gemini, Bedrock Converse and Groq (Python: LiteLLM too), when the provider gives them. Other providers send no cache counts.
-- An OpenAI stream sends counts only when the request asks. Python asks on `https://api.openai.com` (`stream_usage`), but not for a `with_raw_response` or `with_streaming_response` stream, and not under a framework that holds the LLM span, except a LlamaIndex stream. Another host and JavaScript need `stream_options` `include_usage`, or `stream_usage=True` / `streamUsage: true`: a host that refuses the field fails that call, with one WARNING. Ask the user first. A LiteLLM stream needs `include_usage` in the LiteLLM call.
+- An OpenAI stream sends counts only when the request asks. Python asks on `https://api.openai.com` (`stream_usage`), but not for a `with_raw_response` or `with_streaming_response` stream, and not under a framework that holds the LLM span, except a LlamaIndex stream. Another host and JavaScript need `stream_options` `include_usage`, or `stream_usage=True` / `streamUsage: true`: a host that refuses the field fails that call, with one WARNING. Ask the user first. `streamUsage` does not change the request of a JavaScript stream helper. A LiteLLM stream needs `include_usage` in the LiteLLM call.
 - Bedrock, Vertex and `provider/model` ids get the fallback price. Batch discounts and priority,
   regional or long-context tiers are not applied. A call with no LLM span or no token counts
   has no cost. Never present the dashboard cost as the price or the bill.

@@ -23,7 +23,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.16.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.17.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
 import { patchAnthropic } from 'risicare/anthropic';
@@ -38,7 +38,7 @@ await chain.invoke(input, { callbacks: [handler] });
 
 | Provider (subpath) | Call | Status | Notes |
 |---|---|---|---|
-| OpenAI (`risicare/openai`) | `patchOpenAI(new OpenAI())` | verified | `chat.completions.create` (also streams, `withResponse()`, and `asResponse()`: token counts for a body up to 1 MiB), `embeddings.create`, `responses.create` (also `stream: true`) and `responses.parse`. No span: `chat.completions.parse`, `chat.completions.stream()`, the `responses.stream()` helper (use `create` with `stream: true`), `beta.*`, images, audio |
+| OpenAI (`risicare/openai`) | `patchOpenAI(new OpenAI())` | verified | `chat.completions.create` (also streams, `withResponse()`, and `asResponse()`: token counts for a body up to 1 MiB), `embeddings.create`, `responses.create` (also `stream: true`) and `responses.parse`. `responses.stream()` and `chat.completions.stream()` (openai 4.x: also `beta.chat.completions.stream()`): one span, the `create` call of the helper; `traceStreamHelpers: false` turns it off. No span: `chat.completions.parse`, the other `beta.*` members, images, audio |
 | Anthropic (`risicare/anthropic`) | `patchAnthropic(new Anthropic())` | verified | `messages.create` and `messages.stream()` |
 | Google (`risicare/google`) | `patchGoogleAI(genAI.getGenerativeModel({ model }))` | verified | Package `@google/generative-ai`, the SDK's peer dependency. `@google/genai` was not tested: tell the user. Wraps the model, not the client. `generateContent`, `generateContentStream`. A `startChat()` session gives no span |
 | Vercel AI SDK (`risicare/vercel-ai`) | `const { tracedGenerateText } = patchVercelAI(); tracedGenerateText(generateText)(args)` | known defects | Pass the function in. Tokens and cost arrive (`ai` 7.x). Tool calls are not traced. TypeScript strict: TS2345; write `tracedGenerateText(generateText as never) as unknown as typeof generateText` |
@@ -59,10 +59,11 @@ await chain.invoke(input, { callbacks: [handler] });
 Streaming: the caller gets the provider's own stream object. The span ends when the stream ends,
 with `stream.end_reason` and `stream.chunk_count`. OpenAI, Groq, Together and Cerebras streams
 give tokens only with `stream_options: { include_usage: true }`. For `patchOpenAI`, `init({ streamUsage: true })`
-adds it when the call does not set `stream_options`; then `asResponse()`, `toReadableStream()` and `tee()` show the usage chunk, and a host that refuses the field fails that call, with one WARNING. Ask the user first. Wrap another async iterator in
+adds it when the call does not set `stream_options` (not to a stream helper: pass `stream_options` in the helper call); then `asResponse()`, `toReadableStream()` and `tee()` show the usage chunk, and a host that refuses the field fails that call, with one WARNING. Ask the user first. Wrap another async iterator in
 `tracedStream(source, 'name')`; it adds one span to the count. The SDK does not observe the
 stream handles of Stainless `parse()`, Cohere `iterMessages` and Ollama `itr`, or Bedrock
-streams: KNOWN-ISSUE (risicare-sdk #72).
+streams: KNOWN-ISSUE (risicare-sdk #72). A `break` out of an `openai` stream helper loop, or its `abort()`, marks the span
+cancelled, with no error status. A helper of another shape (openai 4.15 to 4.18, or a future version) runs with no span.
 
 ## Common mistakes
 
@@ -70,9 +71,10 @@ streams: KNOWN-ISSUE (risicare-sdk #72).
 |---|---|---|
 | `init()` only, expecting automatic tracing | No LLM spans | Wrap each client with `patchX` |
 | Calls on the original client or graph after wrapping | Not traced | Replace every use with the returned object |
-| Expecting prompt text from every integration | Capture is on by default, but text comes only from `patchOpenAI` and `patchAnthropic`; a stream gives the prompt only. Other integrations send no text | Tell the user. `traceContent: false` turns it off; the project setting must also allow content |
+| Expecting prompt text from every integration | Capture is on by default, but text comes only from `patchOpenAI` and `patchAnthropic`. An OpenAI chat or Anthropic stream gives the prompt and the tool-call arguments, but no completion text; a Responses stream gives the completion text too. Other integrations send no text | Tell the user. `traceContent: false` turns it off; the project setting must also allow content |
 | `patchInstructor(Instructor)` (the factory). The npm README shows `patchInstructor(instructor)` and does not say what `instructor` is | Accepted, nothing traced | Patch the OpenAI client, as in the Instructor row |
 | A second `RisicareCallbackHandler` on the same call | Two LLM spans; outside a span, also two traces | Pass one handler |
+| `RISICARE_TRACE_STREAM_HELPERS=on` (or `RISICARE_FLUSH_ON_CRASH=on`) | Only `true`, `1` or `yes` (any case) turns these on. Any other value is off, so `on` turns the stream helpers off. `RISICARE_TRACING` reads more values | Use `true` or `false` |
 
 ## Verification
 
