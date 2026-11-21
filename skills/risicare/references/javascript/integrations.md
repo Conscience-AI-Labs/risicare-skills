@@ -23,7 +23,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.17.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.18.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
 import { patchAnthropic } from 'risicare/anthropic';

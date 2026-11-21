@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.14.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.15.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.14.0,<0.15` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.14.0,<0.15' 'risicare-core>=0.1.9'`. Do not pin
+2. Add `risicare>=0.15.0,<0.16` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.15.0,<0.16' 'risicare-core>=0.1.9'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -36,13 +36,13 @@ description: "Read when adding Risicare to a service for the first time: install
    the whole message list and the tool-call arguments of OpenAI and Anthropic calls (also streams). To keep text in the
    process: `risicare.init(trace_content=False)` or `RISICARE_TRACE_CONTENT=false`. Do not turn
    it off unasked. With it off, the SDK withholds most error text, not all of it.
-10. Run the Verify loop. `[risicare] Tracing active` on stderr is not delivery: `init()` prints it
-    when a key is set, and does not check the key. A wrong key prints it too; the gateway then
-    answers 401 and `flush()` is `False`. The proof is the Verify loop and the trace in the dashboard.
+10. Run the Verify loop. `[risicare] Tracing configured — endpoint: …, service: …. Delivery is not checked yet: …`
+    is not delivery: a wrong key prints it too, then the 401 WARNING, and `flush()` is `False`. The proof is
+    the Verify loop and the trace in the dashboard.
 
 ## Code
 
-<!-- checked against risicare 0.14.0 -->
+<!-- checked against risicare 0.15.0 -->
 ```python
 import openai
 import risicare
@@ -65,7 +65,7 @@ more positional arguments raises `TypeError`. Pass only what the user asks for, 
 | If code shows | Add | Why |
 |---|---|---|
 | A script, a CLI or a job | `risicare.flush()` before exit | `os._exit`, SIGKILL and an OOM kill skip the exit drain |
-| A serverless handler (AWS Lambda, Cloud Functions) | `risicare.init()` once at module level, and `risicare.flush()` at the end of each invocation. Never `shutdown()` in the handler | A warm process runs the next invocation with the same SDK. After `shutdown()` it makes no span: nothing counts the loss, and `flush()` returns `True` |
+| A serverless handler (AWS Lambda, Cloud Functions) | `risicare.init()` once at module level, and `risicare.flush()` at the end of each invocation. Never `shutdown()` in the handler | A warm process runs the next invocation with the same SDK. After `shutdown()` each span is dropped (`after_shutdown`, one WARNING), and the next `flush()` is `False` |
 | `multiprocessing` fork, gunicorn `--preload`, celery prefork | `risicare.flush()` at the end of the child's work | A forked child has no SIGTERM flush and can exit with `os._exit` |
 | `multiprocessing` spawn or forkserver | `risicare.init()` inside the child | A spawned child has no SDK state |
 | `multiprocessing.Pool` or `ProcessPoolExecutor` | `risicare.flush()` at the end of each task. With spawn (the default on macOS and Windows), also `initializer=risicare.init` | A `Pool` stops its workers with SIGTERM, and a fork worker has no exit drain. A spawn worker without `init()` sends nothing |
@@ -94,7 +94,7 @@ Run the Verify loop. Call `risicare.flush()` one time at the end and trust its b
 it is `False`, read `risicare.get_metrics()`: `exported_spans` (accepted spans only),
 `rejected_spans`, `failed_scores`, `queue_size`, `dropped_spans` and `dropped_spans_by_reason`
 (`queue_full`, `transport_refused`, `retry_exhausted`, `too_large`, `quota_exceeded`,
-`shutdown_residue`, `unacknowledged`). `failed_exports` is
+`shutdown_residue`, `unacknowledged`, `after_shutdown`, `open_at_shutdown`). `failed_exports` is
 not a loss counter. `risicare.get_current_trace_id()` inside the trace gives the id. It is `None` when tracing is
 off (`RISICARE_TRACING` off, `enabled=False`, or after `shutdown()`); with no key it still gives an id, so
 require `is_enabled()`.

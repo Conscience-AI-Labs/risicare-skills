@@ -30,7 +30,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.17.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.18.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { agent, withAgent, withSession, getTracer } from 'risicare';
 const plan = agent({ name: 'planner', role: 'planner' }, async (task: string) => runPlanner(task));

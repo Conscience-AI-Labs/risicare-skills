@@ -3,6 +3,31 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.4.0
+
+Moves the skill to the newest SDK release, `risicare` 0.15.0 (PyPI) and `risicare` 0.18.0 (npm). One SDK version is
+supported: the newest.
+
+- Python: when nothing was delivered, the skill runs `risicare doctor --no-send` first, in the environment of your
+  application (also from `.env`). It checks the key, the endpoint, the proxy, reachability, the clock and the key at
+  the gateway, and the skill fixes the first FAIL line. A full run sends one test span `risicare.doctor` to your
+  project; the skill asks you first. JavaScript has no `doctor` command.
+- Python: the first line of `init()` is now `[risicare] Tracing configured — … Delivery is not checked yet: …`. It is
+  not proof of delivery; the Verify loop is.
+- After `shutdown()`: a span that starts after it is counted (`after_shutdown`), a span that was open at it is
+  `open_at_shutdown`, one WARNING says so, and the next `flush()` is false. In a serverless function, call `flush()`
+  at the end of each invocation and `shutdown()` only where the process ends. JavaScript `getTracer()` after
+  `shutdown()` is a tracer, not `undefined`.
+- Python OpenTelemetry bridge: with `opentelemetry-sdk` 1.40.0 or later, `risicare` 0.14.0 and older raised
+  `AttributeError` from every `span.end()`. 0.15.0 fixes it; the skill upgrades the SDK and does not work around it.
+- The outage WARNING ("spans are NOT reaching …") now gives a next step for each answer; the skill reads it.
+- Corrections that were also true of earlier versions: with content capture on, the LLM span has the compiled prompt
+  messages (the prompt keys alone hold no text); an off `RISICARE_TRACING` writes no message, and JavaScript
+  `enable()` turns tracing on again; a JavaScript SIGTERM listener must end its spans before its first `await`.
+- Python frameworks: CrewAI and the OpenAI Agents SDK make no span for a tool, and by default a tool that raises leaves
+  every span OK. DSPy spans are not made current: put each program call in `risicare.trace`, or each span is a trace of its
+  own.
+
 ## 0.3.0
 
 Moves the skill to the newest SDK release, `risicare` 0.14.0 (PyPI) and `risicare` 0.17.0 (npm). One SDK version is

@@ -25,7 +25,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.14.0 -->
+<!-- checked against risicare 0.15.0 -->
 ```python
 import risicare
 risicare.init()
@@ -43,7 +43,7 @@ state = risicare.get_instrumented_modules()["anthropic"]["state"]   # "instrumen
 | Google Gen AI (`google.genai`, package `google-genai`) | unverified | `models.generate_content` and `generate_content_stream`, sync and async, also chats; the Gemini API and Vertex AI. One LLM span per model request: an automatic function calling loop gives one span per turn. A release without the private methods: one span per call, state `partially_instrumented` with a WARNING. google-genai 2.30.0 and later: a resumed stream gives an error span, but the call succeeds |
 | Vertex AI (`vertexai`) | unverified | The patch lands; no call was made against it |
 | Groq (`groq`), Cerebras (`cerebras`), Together (`together`) | verified | Chat completions, also `with ... create(stream=True) as s:` |
-| Cohere (`cohere`) | known defects | v1 `Client` only; `ClientV2` gives no span. With `cohere` 7.x, a v1 span holds float token counts, and the gateway refuses that whole batch (HTTP 400) |
+| Cohere (`cohere`) | known defect | v1 `Client` only; `ClientV2` gives no span. With `cohere` 7.x, a v1 span holds float token counts, and the gateway refuses that whole batch (HTTP 400) |
 | Ollama (`ollama`) | verified | Module functions, `Client` and `AsyncClient`. A token count that Ollama does not return is not sent |
 | Hugging Face (`huggingface_hub`) | verified | `InferenceClient` `chat_completion` (also `stream=True`) and `text_generation` |
 | Bedrock (`botocore`) | verified, except streams | bedrock-runtime `Converse` and `InvokeModel`. `InvokeModel` spans have no token counts: KNOWN-ISSUE (risicare-sdk #76). `ConverseStream` and `InvokeModelWithResponseStream` are unverified |
@@ -56,12 +56,12 @@ state = risicare.get_instrumented_modules()["anthropic"]["state"]   # "instrumen
 | LlamaIndex (`llama_index`) | verified | Its spans join the enclosing trace, session and agent. Outside a trace, each top-level step (index build, query) is its own trace. One `llamaindex.llm` span per model request, with the tokens. A helper around the call (`predict`, `structured_predict`) is an internal `llamaindex.component/...` span. Suppresses the provider span, also in a stream. A stream span ends when the stream ends |
 | Instructor (`instructor`) | known defect | Two `instructor.create/<Model>` spans per call, plus the provider span |
 | Pydantic AI (`pydantic_ai`) | known defect | One agent span per `run()`, `run_sync()` or `run_stream()`, with the run's token totals, plus the provider spans. Tools have no span: KNOWN-ISSUE (risicare-sdk #123) |
-| CrewAI (`crewai`) | known defect | `Crew.kickoff`, `kickoff_async`, `akickoff` and agent task runs: one crew span, one agent span per task, plus the provider spans with their token counts. A crew restored from a checkpoint gives two nested crew spans: KNOWN-ISSUE (risicare-sdk #184) |
+| CrewAI (`crewai`) | known defect | `Crew.kickoff`, `kickoff_async`, `akickoff` and agent task runs: one crew span, one agent span per task, plus the provider spans with their token counts. No span for a tool, a task or a delegation: a tool name is only on the LLM span. By default a tool that raises leaves every span OK (CrewAI gives the error to the model as tool output). A crew restored from a checkpoint gives two nested crew spans: KNOWN-ISSUE (risicare-sdk #184) |
 | AutoGen (`autogen_agentchat`) | verified | `team.run()` gives one `autogen.agent/<name>/turn` span per turn. A bare `import autogen_agentchat` logs an `attached-inert` WARNING until `autogen_agentchat.agents` is imported |
-| OpenAI Agents SDK (`agents`) | verified | Any module named `agents`, also the user's own, triggers it. One agent span per run (also `run_streamed`), plus the provider spans. Its default model calls the Responses API |
+| OpenAI Agents SDK (`agents`) | known defect | Any module named `agents`, also the user's own, triggers it. One agent span per run (also `run_streamed`), plus the provider spans. No span for a tool, a handoff or a guardrail. By default a tool that raises leaves every span OK; a guardrail tripwire makes the run span an error. Its default model calls the Responses API |
 | LiteLLM (`litellm`) | verified | Suppresses the provider span. A fallback gives one error span and one ok span, in one trace. A stream read to its end is in the next `flush()`. Its token counts need `stream_options={"include_usage": True}` |
-| DSPy (`dspy`) | verified | One `dspy.lm` span per LM call, plus module spans. A WARNING that the `litellm` hooks are `attached-inert` is expected |
-| OpenTelemetry bridge (`init(otel_bridge=True)`) | known defect | With `opentelemetry-sdk` 1.45 and an SDK `TracerProvider`, every OpenTelemetry span end raises `AttributeError`. Without a `TracerProvider`, nothing is bridged. Do not turn it on. Tell the user |
+| DSPy (`dspy`) | known defect | One `dspy.lm` span per LM call, plus module and tool spans. They join the span that is current outside DSPy, and the SDK makes none of them current: put each program call in `risicare.trace`, or each span is a trace of its own (one ReAct run can give 10 traces). Inside it they are siblings, not a tree. In ReAct a tool that raises makes only the tool span an error. A WARNING that the `litellm` hooks are `attached-inert` is expected |
+| OpenTelemetry bridge (`init(otel_bridge=True)`) | verified | Set the SDK `TracerProvider` before `init()`; without one, nothing is bridged. `opentelemetry-sdk` 1.20.0 or later. Through `risicare` 0.14.0, with `opentelemetry-sdk` 1.40.0 or later, every span end raised `AttributeError`: upgrade, do not work around it |
 
 In a multi-agent run, OpenAI Agents, Pydantic AI, CrewAI, AutoGen, LangGraph (a named graph) and
 LlamaIndex workflow agents put the agent of each turn on its spans. These spans have no `service.name`.

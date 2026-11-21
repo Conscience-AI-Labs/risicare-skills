@@ -1,11 +1,11 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.14.0 or npm 0.17.0, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.15.0 or npm 0.18.0, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.14.0 and npm `risicare`
-0.17.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
+One SDK version is supported: the newest release, PyPI `risicare` 0.15.0 and npm `risicare`
+0.18.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
 ## Read the installed version
@@ -42,21 +42,26 @@ Say these in your own words before you change code. They are the user's decision
     the count and the finish or stop reason are sent also with content off, and no option turns them off. The
     `is_error` flag of an Anthropic tool result is sent too (content).
   - JavaScript: a second `init()` also warns for `flushOnCrash` and `traceStreamHelpers`.
+  - From Python 0.15.0 and npm 0.18.0: a span after `shutdown()` is counted (`after_shutdown`), and a span
+    open at `shutdown()` that ends after it is `open_at_shutdown` (was `shutdown_residue`); either makes the
+    next `flush()` false. Python: the `init()` line says `Tracing configured`, not `Tracing active`.
+    JavaScript: `getTracer()` after `shutdown()` is a tracer, not `undefined`. Log filters, alert rules and
+    tests on the old values change.
   - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or
     on google-genai 0.x (`partially_instrumented`).
   - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or
     `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.14.0, npm 0.17.0 and `risicare-core` 0.1.9 need no paid subscription: the
+  proprietary. Python 0.15.0, npm 0.18.0 and `risicare-core` 0.1.9 need no paid subscription: the
   terms of service of the user's organization apply. `risicare-core` 0.1.8 asks for a paid
-  subscription, and Python 0.14.0 accepts it: install `risicare-core>=0.1.9`.
+  subscription, and Python 0.15.0 accepts it: install `risicare-core>=0.1.9`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.14.0,<0.15' 'risicare-core>=0.1.9'`. JavaScript:
-   `npm install 'risicare@^0.17.0'`. Use the project's package manager. A specifier such as
+2. Python: `pip install -U 'risicare>=0.15.0,<0.16' 'risicare-core>=0.1.9'`. JavaScript:
+   `npm install 'risicare@^0.18.0'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
 3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host.

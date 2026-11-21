@@ -6,7 +6,7 @@ description: "Read when the user wants to pull a prompt from Risicare by name an
 
 ## Prerequisites
 
-- `risicare` 0.14.x, with `RISICARE_API_KEY` set. The key needs the scope
+- `risicare` 0.15.x, with `RISICARE_API_KEY` set. The key needs the scope
   `prompts:read`. An Ingest key and a Secret key have it.
 - The prompt exists on the Prompts page of the dashboard, and the label points to a version.
   The user makes it there. No API key can create a prompt, save a version or move a label while the CI class is held.
@@ -30,7 +30,7 @@ description: "Read when the user wants to pull a prompt from Risicare by name an
 
 ## Code
 
-<!-- checked against risicare 0.14.0 -->
+<!-- checked against risicare 0.15.0 -->
 ```python
 import openai, risicare
 risicare.init()
@@ -61,7 +61,8 @@ print(prompt.source, prompt.version)   # server, cache, stale or fallback
 
 The span keys: `risicare.prompt.name`, `risicare.prompt.version`, `risicare.prompt.hash`,
 `risicare.prompt.label`, and `llm.prompt_template.version`. They are sent with content capture
-on or off. No template text and no variable value goes on a span. Only LLM spans get them. A
+on or off, and hold no template text and no variable value. With content capture on, the LLM span
+still has the compiled messages, as content. Only LLM spans get the keys. A
 version pin and a fallback have no label.
 
 The cache is in memory, one for each process, at most 500 entries. Only the first call for a
