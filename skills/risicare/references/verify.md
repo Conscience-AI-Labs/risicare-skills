@@ -14,12 +14,11 @@ every source address (an egress filter can still block it). Never poll an HTTP r
    key the SDK sends nothing: `is_enabled()` and `flush()` are false, and `init()` logs one WARNING.
 2. Turn debug off (`debug=True`, `debug: true`, `RISICARE_DEBUG`). It falsifies the result.
 3. Set EXPECTED. Count one span per trace or `startSpan`, traced LLM call and agent span
-   (`@agent`, `agent()` wrapper call). Count one per phase or multi-agent span, `reportError`
-   (Python: `report_error` outside a span) and `tracedStream`. Count one `session.end` per
+   (`@agent`, `agent()` wrapper call). Count one per phase or multi-agent span and `tracedStream`, and one per distinct
+   error in 5 min for `reportError` / `report_error` (Python inside a span: one per call). Count one `session.end` per
    decorated session call or per `session_context` / `withSession` block, not per session.
    `withAgent`, `withPhase`, `agent_context`, `phase_context` add none. One trace and one LLM call: 2.
-4. Frameworks add a span per chain, node and event. JavaScript LangGraph `invoke()` sends each
-   LangChain span two times. Then the ≥ check proves only that "a span arrives", not "traced".
+4. Frameworks add a span per chain, node and event. Then the ≥ check proves only that "a span arrives", not "traced".
 5. Run the path once (the entry point, or a temporary script that you delete after). Capture
    warnings in a file. Python: the `risicare` logger (stderr, also under app logging).
    JavaScript: BOTH stderr (`[risicare] WARNING:` lines) AND `console.warn` (init warnings).
@@ -32,7 +31,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
    scores. False with no loss counted: the deadline ended with a batch in flight (the SDK retries a 429 or a 503
    for up to 300 s). In a signal handler a true also means delivered. A span that is open at `shutdown()` or at the
    SDK's own drain and ends after it is `open_at_shutdown`. A span that starts after it is `after_shutdown`. Each makes the next `flush()` false.
-   JavaScript: register an app SIGTERM / SIGINT listener before `init()`, and end its spans before its first `await`. A later span can be lost: the result depends on time.
+   An app SIGTERM handler (Python: installed before `init()`) runs; after it returns, the SDK flushes for up to 1 s, then in the background. With an app SIGTERM / SIGINT listener (JavaScript), the SDK goes on flushing. In it, `flush()` before any exit.
 8. Do not require failed exports to be 0. It counts export calls that failed, not spans: read the dropped and
    rejected counts for the loss. A 429 that a retry in the same call repairs counts 0.
 9. `flush()` returns by its deadline (default 5000 ms); it only waits and never stops a request. To end a process
@@ -43,7 +42,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
 
 ## Code
 
-<!-- Python, the run. Checked against risicare 0.15.0: run as written against a loopback sink -->
+<!-- Python, the run. Checked against risicare 0.16.0: run as written against a loopback sink -->
 ```python
 import risicare
 EXPECTED = 2                          # one trace + one LLM call (step 3)
@@ -53,14 +52,14 @@ with risicare.trace(name="verify"):
     run_instrumented_path()           # the code you changed
     trace_id = risicare.get_current_trace_id()
 ```
-<!-- Python, the check. Checked against risicare 0.15.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- Python, the check. Checked against risicare 0.16.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```python
 ok = risicare.flush()                 # one time, at the end
 m = risicare.get_metrics()
 assert ok and trace_id and m["exported_spans"] >= EXPECTED, m
 print("risicare trace id:", trace_id)
 ```
-<!-- JavaScript, the run. Checked against risicare 0.18.0: run as written; tsc strict + verbatimModuleSyntax -->
+<!-- JavaScript, the run. Checked against risicare 0.19.0: run as written; tsc strict + verbatimModuleSyntax -->
 ```ts
 import { init, flush, getMetrics, getTracer, isEnabled } from 'risicare';
 const EXPECTED = 2; // one span + one LLM call (step 3)
@@ -70,7 +69,7 @@ if (!tracer || !isEnabled()) throw new Error('risicare: tracing is off (no key, 
 let traceId = '';
 await tracer.startSpan({ name: 'verify' }, async (span) => { traceId = span.traceId; await runInstrumentedPath(); });
 ```
-<!-- JavaScript, the check. Checked against risicare 0.18.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- JavaScript, the check. Checked against risicare 0.19.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```ts
 const ok = await flush(); // one time, at the end
 const m = getMetrics();

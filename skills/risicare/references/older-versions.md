@@ -1,11 +1,11 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.15.0 or npm 0.18.0, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.16.0 or npm 0.19.0, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.15.0 and npm `risicare`
-0.18.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
+One SDK version is supported: the newest release, PyPI `risicare` 0.16.0 and npm `risicare`
+0.19.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
 ## Read the installed version
@@ -34,7 +34,7 @@ Say these in your own words before you change code. They are the user's decision
     `errorText: true` sends it as before. Ask the user first: an error message can repeat the prompt.
   - Python frameworks send fewer LLM spans: LlamaIndex helpers are internal spans, and a Pydantic AI
     `run_sync()` or a CrewAI `kickoff_async()` gives one span. A cancel gets no `error.code`. The spans
-    of a framework agent turn carry the agent and no `service.name`. Filters and alert rules can change.
+    of a framework agent turn carry the agent. Filters and alert rules can change.
   - New spans and cost appear (the Responses API, the Anthropic helpers, `parse`, google-genai; JavaScript:
     the `openai` stream helpers, off with `traceStreamHelpers: false`), so counts also go up. On openai 1.40 the `beta.chat.completions.parse` span is named `parse`, not `create`.
   - From Python 0.14.0 and npm 0.17.0: the arguments of the tool calls of the answer are sent with content on
@@ -47,21 +47,30 @@ Say these in your own words before you change code. They are the user's decision
     next `flush()` false. Python: the `init()` line says `Tracing configured`, not `Tracing active`.
     JavaScript: `getTracer()` after `shutdown()` is a tracer, not `undefined`. Log filters, alert rules and
     tests on the old values change.
+  - From Python 0.16.0 and npm 0.19.0: a DSPy program call is one trace (DSPy trace counts go down); CrewAI and
+    OpenAI Agents tool calls are `tool_call` spans, and a failed tool makes an error trace (diagnosis, the
+    `trace.error` webhook) also when the run ends ok; framework runs with no agent get one (`ReAct` and
+    `AgentExecutor` become AGENT spans); `service.name` is on every span; a failed span has one exception record (was two).
+    Python `report_error()` inside a span is a child step and no longer marks the run as ended in error.
+    JavaScript `RISICARE_TRACE_CONTENT=on` now turns content on. Spans that end in a quota pause wait with no content.
+    Python `@agent`, `@trace`, `@session` and the phase decorators on a generator (a FastAPI `StreamingResponse`)
+    make one span over the whole iteration, with its LLM calls as children (before: a 0 s span, and the body in
+    traces of its own), so trace counts, the agent and session of LLM spans, and error traces change.
   - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or
     on google-genai 0.x (`partially_instrumented`).
   - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or
     `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.15.0, npm 0.18.0 and `risicare-core` 0.1.9 need no paid subscription: the
+  proprietary. Python 0.16.0, npm 0.19.0 and `risicare-core` 0.1.9 need no paid subscription: the
   terms of service of the user's organization apply. `risicare-core` 0.1.8 asks for a paid
-  subscription, and Python 0.15.0 accepts it: install `risicare-core>=0.1.9`.
+  subscription, and Python 0.16.0 accepts it: install `risicare-core>=0.1.9`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.15.0,<0.16' 'risicare-core>=0.1.9'`. JavaScript:
-   `npm install 'risicare@^0.18.0'`. Use the project's package manager. A specifier such as
+2. Python: `pip install -U 'risicare>=0.16.0,<0.17' 'risicare-core>=0.1.9'`. JavaScript:
+   `npm install 'risicare@^0.19.0'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
 3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host.
@@ -73,7 +82,7 @@ Say these in your own words before you change code. They are the user's decision
    - Scores: use `score(name=, value=, trace_id=)` / `score({ name, value, traceId })`. Remove code
      that scales a value into [0, 1] only for the SDK, if the user agrees.
    - `flush()` returns false after any loss. Do not treat that as a fault of the upgrade.
-   - JavaScript: `Span` and `Tracer` are types only (`import type`). Register a SIGTERM listener
-     before `init()`; it runs once and decides the exit.
+   - JavaScript: `Span` and `Tracer` are types only (`import type`). With a SIGTERM / SIGINT listener of
+     the app, the SDK does not shut down at the signal; `await flush()` before any `process.exit()`.
    - Python pool workers have no SIGTERM flush: add `risicare.flush()` at the end of each task.
 6. Run the Verify loop. Report the old version, the new version and each change you made.

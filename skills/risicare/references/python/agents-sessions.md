@@ -25,7 +25,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.15.0 -->
+<!-- checked against risicare 0.16.0 -->
 ```python
 @risicare.agent(name="planner", role="planner")
 def plan(task): ...
@@ -62,7 +62,6 @@ Async code: use `async with risicare.async_session_context(...)` and
 | Bare `@risicare.session` on a function with no `session_id` argument | No session; no error (DEBUG log only) | Pass `session_id_arg=`, `session_id=` or `auto_generate=True` |
 | `risicare.session_context()` with no id | `TypeError` | Pass the session id as the first argument |
 | `with risicare.agent(...)` | An error: `agent` is a decorator only | Use `agent_context` for a `with` block |
-| Expecting `service_name` on agent spans | `service.name` is set only on spans outside an agent. The spans of a framework agent turn (OpenAI Agents, CrewAI, AutoGen, a named Pydantic AI agent or LangGraph graph) are inside an agent | Use the agent name to filter |
 | Expecting a new agent id per call from `@agent` | The id is fixed when the decorator is applied | Use `agent_context(agent_id, ...)` when the id changes per call |
 | `set_user`, `set_session`, `set_release` or `add_tags` outside a span | It sets nothing, returns `False` and logs one WARNING | Call it inside the trace |
 | `user_id` passed to `@session(session_id=...)` as an argument | The user id is not read when `session_id=` is given | Use `session_context(session_id, user_id=...)` |

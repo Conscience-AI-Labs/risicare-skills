@@ -42,7 +42,7 @@ scheduled; then spans sent there fail, with an export WARNING. Do not send new c
 | 200 `{accepted, rejected}`, plus `errors: [{index, error}]` and `ignored` only when they are not empty | The accepted spans are in the queue. A 200 does not mean they are stored yet |
 | 200 with `rejected > 0` | The rejected spans are lost (all of them when `accepted` is 0). The SDK counts them in rejected spans and does not retry |
 | 200 `{accepted: 0, rejected: 0}` | The SDK counts the batch as not delivered (`transport_refused`) and does not send it again |
-| 200 with `reason: monthly_quota_exceeded` | The organisation used its monthly event quota. The gateway stores nothing. The SDK pauses the export (300 s), keeps the spans in its queue and then sends one batch as a probe. A span is lost (`quota_exceeded`) only when the queue overflows or a probe is discarded |
+| 200 with `reason: monthly_quota_exceeded` | The organisation used its monthly event quota. The gateway stores nothing. The SDK pauses the export (300 s), keeps the spans in its queue (a span that ends in the pause has no content) and then sends one batch as a probe. A span is lost (`quota_exceeded`) only when the queue overflows or a probe is discarded |
 | 401; 429 `RATE_LIMIT_EXCEEDED` | 401: missing or refused key. 429: gateway rate limit, by default: 10,000 requests/s per project, 100 requests/s per IP. Has `Retry-After`. The edge's 429 has none |
 | 503 `TOO_MANY_SPANS`, `TOO_MANY_ATTRIBUTES` | Over the per-request cap: 10,000 spans or 24,000 attribute pairs. Permanent for that payload: a retry fails again |
 | 413 `PAYLOAD_TOO_LARGE`, `DECOMPRESSED_PAYLOAD_TOO_LARGE` | Request body over 10 MB, or a gzip body that inflates past it. The SDK splits the batch in two, one time; a half that gets 413 again is dropped (`too_large`) |
@@ -68,7 +68,7 @@ by reason (`unacknowledged`: the answer does not account for the span).
   result stays in that list. The arguments of the tool calls of the answer, also of a stream, are content too
   (`gen_ai.completion.0.tool_calls.{j}.arguments`: the first 5 calls, each cut at 10,000 characters, after `mask`; the two SDKs can write the same
   arguments with other spacing and other escapes, so parse them, do not compare the text).
-  Python: the framework integrations send text too. JavaScript: only `patchOpenAI` and `patchAnthropic` send text,
+  Python: the framework integrations send text too (a tool span: `tool.input` and `tool.output`). JavaScript: only `patchOpenAI` and `patchAnthropic` send text,
   also from the `openai` stream helpers.
 - To keep text in the process: `init(trace_content=False)`, `init({ traceContent: false })` or
   `RISICARE_TRACE_CONTENT=false`. The argument wins over the variable. Then provider spans

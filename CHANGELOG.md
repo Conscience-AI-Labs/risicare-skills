@@ -3,6 +3,24 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.5.0
+
+Moves the skill to the newest SDK release, `risicare` 0.16.0 (PyPI) and `risicare` 0.19.0 (npm). One SDK version is
+supported: the newest.
+
+- Python frameworks: CrewAI and the OpenAI Agents SDK show a `tool_call` span for each tool call, and a failed tool is
+  an error, also when the run ends ok. A DSPy program call is one trace. Framework runs with no agent get an agent name
+  (`ReAct`, `AgentExecutor`, `LangGraph`, the crew). The skill tells you what the trace shows for each framework.
+- `service.name` is on every span when you set a service name.
+- SIGTERM: your server's handler (Python: installed before `init()`) or listener (JavaScript) runs, and the SDK goes on
+  flushing while it stops. A handler that exits at once leaves the queue unsent.
+- The `RISICARE_*` switches read `true`, `1`, `yes`, `on` and `false`, `0`, `no`, `off` in both SDKs; an unknown value
+  writes one WARNING. JavaScript `RISICARE_TRACE_CONTENT=on` now turns content on.
+- The span queue has a byte bound (64 MiB). Spans that end during a monthly-quota pause wait with no content.
+- JavaScript `instrumentLangGraph()`: `invoke()` no longer sends each span two times.
+- The skill states the known limits of the release: SIGTERM in the first milliseconds of a forked child, CrewAI with
+  fork pools, an exception whose text cannot be read, and OpenAI refusals that are not recorded yet.
+
 ## 0.4.0
 
 Moves the skill to the newest SDK release, `risicare` 0.15.0 (PyPI) and `risicare` 0.18.0 (npm). One SDK version is

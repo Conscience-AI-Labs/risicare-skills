@@ -30,7 +30,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.18.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { agent, withAgent, withSession, getTracer } from 'risicare';
 const plan = agent({ name: 'planner', role: 'planner' }, async (task: string) => runPlanner(task));
@@ -69,7 +69,6 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | `agentRole` in the options | Ignored; the option is `role` | Use `role` |
 | Expecting `metadata`, `version`, `turnNumber` or `parentSessionId` on spans | Stored in context only | Do not rely on them in the dashboard |
 | `setUser`, `setSession`, `setRelease` or `addTags` outside a span | It sets nothing, returns `false` and writes one WARNING | Call it inside the span |
-| Expecting `serviceName` on agent spans | `service.name` is set only on spans outside an agent | Use the agent name to filter |
 
 ## Verification
 

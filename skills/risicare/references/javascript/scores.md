@@ -32,7 +32,7 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 ## Code
 
-<!-- checked against risicare 0.18.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { getTracer, score, reportError, flush, getMetrics } from 'risicare';
 const tracer = getTracer(); // undefined before init(): then the work runs untraced

@@ -23,7 +23,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.18.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
 import { patchAnthropic } from 'risicare/anthropic';
@@ -38,7 +38,7 @@ await chain.invoke(input, { callbacks: [handler] });
 
 | Provider (subpath) | Call | Status | Notes |
 |---|---|---|---|
-| OpenAI (`risicare/openai`) | `patchOpenAI(new OpenAI())` | verified | `chat.completions.create` (also streams, `withResponse()`, and `asResponse()`: token counts for a body up to 1 MiB), `embeddings.create`, `responses.create` (also `stream: true`) and `responses.parse`. `responses.stream()` and `chat.completions.stream()` (openai 4.x: also `beta.chat.completions.stream()`): one span, the `create` call of the helper; `traceStreamHelpers: false` turns it off. No span: `chat.completions.parse`, the other `beta.*` members, images, audio |
+| OpenAI (`risicare/openai`) | `patchOpenAI(new OpenAI())` | verified | `chat.completions.create` (also streams, `withResponse()`, and `asResponse()`: token counts for a body up to 1 MiB), `embeddings.create`, `responses.create` (also `stream: true`) and `responses.parse`. `responses.stream()` and `chat.completions.stream()` (openai 4.x: also `beta.chat.completions.stream()`): one span, the `create` call of the helper; `traceStreamHelpers: false` turns it off. No span: `chat.completions.parse`, the other `beta.*` members, images, audio. A refusal of the model is not recorded yet |
 | Anthropic (`risicare/anthropic`) | `patchAnthropic(new Anthropic())` | verified | `messages.create` and `messages.stream()` |
 | Google (`risicare/google`) | `patchGoogleAI(genAI.getGenerativeModel({ model }))` | verified | Package `@google/generative-ai`, the SDK's peer dependency. `@google/genai` was not tested: tell the user. Wraps the model, not the client. `generateContent`, `generateContentStream`. A `startChat()` session gives no span |
 | Vercel AI SDK (`risicare/vercel-ai`) | `const { tracedGenerateText } = patchVercelAI(); tracedGenerateText(generateText)(args)` | known defects | Pass the function in. Tokens and cost arrive (`ai` 7.x). Tool calls are not traced. TypeScript strict: TS2345; write `tracedGenerateText(generateText as never) as unknown as typeof generateText` |
@@ -52,7 +52,7 @@ await chain.invoke(input, { callbacks: [handler] });
 | Framework (subpath) | Call | Status | Notes |
 |---|---|---|---|
 | LangChain (`risicare/langchain`) | `new RisicareCallbackHandler()` in `callbacks` | known defects | One LLM span `chat_model` per model call, with tokens but no model name and no cost. Inside a span, one trace. Two handler instances on one call give two LLM spans; outside a span, also two traces |
-| LangGraph (`risicare/langgraph`) | `const graph = instrumentLangGraph(compiled)`, then `graph.invoke(input)` | known defects | Use the returned object: the original graph traces nothing. `graph.invoke()` sends every LangChain span two times (tokens double); `graph.stream()` sends each one time. Do not add a `RisicareCallbackHandler` too |
+| LangGraph (`risicare/langgraph`) | `const graph = instrumentLangGraph(compiled)`, then `graph.invoke(input)` | known defects | Use the returned object: the original graph traces nothing. `graph.invoke()` and `graph.stream()` send each LangChain span one time, also with one config object for many calls. Its LLM spans are those of the LangChain row: no model name and no cost. Do not add a `RisicareCallbackHandler` too |
 | LlamaIndex (`risicare/llamaindex`) | `new RisicareLlamaIndexHandler()` plus `Settings.callbackManager.on(name, (e) => handler.onEvent(e))` for each name in `RisicareLlamaIndexHandler.EVENT_NAMES` | known defects | The handler alone traces nothing. One LLM span per call, with no model name and no tokens. Outside a span, each step is its own trace: run the query in a span |
 | Instructor (`risicare/instructor`) | `Instructor({ client: patchOpenAI(new OpenAI()), mode: 'TOOLS' })` | known defects | Patch the OpenAI client: its span holds the tokens and the response id. `patchInstructor` alone gives an `instructor.create` span with no tokens and no response id. Add `patchInstructor(client)` only when the user asks for the extraction span. Pass it the client, not the factory. Then each call gives two LLM spans: tell the user |
 
@@ -74,7 +74,6 @@ cancelled, with no error status. A helper of another shape (openai 4.15 to 4.18,
 | Expecting prompt text from every integration | Capture is on by default, but text comes only from `patchOpenAI` and `patchAnthropic`. An OpenAI chat or Anthropic stream gives the prompt and the tool-call arguments, but no completion text; a Responses stream gives the completion text too. Other integrations send no text | Tell the user. `traceContent: false` turns it off; the project setting must also allow content |
 | `patchInstructor(Instructor)` (the factory). The npm README shows `patchInstructor(instructor)` and does not say what `instructor` is | Accepted, nothing traced | Patch the OpenAI client, as in the Instructor row |
 | A second `RisicareCallbackHandler` on the same call | Two LLM spans; outside a span, also two traces | Pass one handler |
-| `RISICARE_TRACE_STREAM_HELPERS=on` (or `RISICARE_FLUSH_ON_CRASH=on`) | Only `true`, `1` or `yes` (any case) turns these on. Any other value is off, so `on` turns the stream helpers off. `RISICARE_TRACING` reads more values | Use `true` or `false` |
 
 ## Verification
 
