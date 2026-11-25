@@ -8,7 +8,9 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 - Setup is done, with `RISICARE_API_KEY` set. `score()` sends nothing without a key, or when
   tracing is off. An Ingest key can send scores.
-- The api host limits scores to 3,000 requests per 5 min per IP address.
+- The api host limits scores to 3,000 requests per 5 min per IP address. The SDK sends a score
+  again after the `Retry-After` of a 429 (one wait of at most 10 s, at most 2 retries, 20 s in
+  all); at exit the process waits for a score retry, as for a score in flight. A longer wait fails the score at once, with a WARNING.
 - The code has a point where a judgment is known, or a `catch` block that handles an error
   and continues.
 
@@ -64,7 +66,8 @@ if (!(await flush())) console.warn('risicare: not delivered', getMetrics().faile
 
 `trial` (1 to 1,000) needs `experimentId` (1 to 128 characters). `runDataset` sets both; do not
 set them by hand for a run that it makes. An error that no rule matches gets
-`TOOL.EXECUTION.CRASHED`. `reportError(error, { name, attributes })` makes an error span
+`TOOL.EXECUTION.CRASHED` on a tool span and `ORCHESTRATION.LIFECYCLE.CRASHED` on any other span
+(a `reportError` span is not a tool span). `reportError(error, { name, attributes })` makes an error span
 `error:<ClassName>` unless you pass `name`. It never throws, and it does nothing before `init()`.
 
 ## Common mistakes

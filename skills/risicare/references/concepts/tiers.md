@@ -58,8 +58,9 @@ higher tier only when the code shows the need, and say why in the detection summ
   return false.
 - `set_user`, `set_session`, `set_release` and `add_tags` (JavaScript: `setUser`, `setSession`,
   `setRelease`, `addTags`) label the current trace at any tier. They do nothing outside a span.
-- Reported errors record a caught exception with a coarse error code from the Risicare
-  taxonomy. An error that no SDK rule matches reads `TOOL.EXECUTION.CRASHED`.
+- Reported errors record a caught exception with an error code from the Risicare taxonomy.
+  An error that no SDK rule matches reads `TOOL.EXECUTION.CRASHED` on a tool span and
+  `ORCHESTRATION.LIFECYCLE.CRASHED` on any other span.
   An exception that leaves a traced function is recorded without extra code.
 - Prompt and completion text is sent by default at every tier. Tell the user. `trace_content=False` / `traceContent: false` turns it off.
 - Prompts pulled from Risicare, and evaluation runs with a gate, are not tiers. Add them when

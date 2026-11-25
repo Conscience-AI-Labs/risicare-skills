@@ -19,13 +19,19 @@ description: "Read when the code has named agents or multi-turn conversations: a
 2. If the agent id must come from the code, use `with risicare.agent_context(agent_id, ...)`.
    It sets context only and creates no span.
 3. Find the entry point of one conversation turn. Decorate it with `@risicare.session(...)` or
-   wrap it in `with risicare.session_context(session_id, user_id=...)`.
+   wrap it in `with risicare.session_context(session_id, user_id=...)`. Put the session OUTSIDE
+   the trace of the turn: the session first, then `with risicare.trace(name=...)` inside it.
 4. Run the Verify loop. Each decorated session call and each `session_context` block adds one
-   `session.end` marker span, also for the same session id: count each one.
+   `session.end` marker span, also for the same session id: count each one. The marker is never
+   a failed span: `risicare.lifecycle.status` (`ok`, `error` or `cancelled`) holds how the session
+   ended. With no span open around the session, the marker is sent as a one-span trace of its
+   own: count it in a loopback sink. The dashboard does not show a trace that holds only the
+   marker: no extra trace row, not in the trace count or the error rate, and no `trace.error`
+   webhook. It is still one span of the quota.
 
 ## Code
 
-<!-- checked against risicare 0.16.0 -->
+<!-- checked against the code of risicare 0.16.1 (SDK main 8db8df0) -->
 ```python
 @risicare.agent(name="planner", role="planner")
 def plan(task): ...
@@ -33,9 +39,10 @@ def plan(task): ...
 @risicare.session(session_id_arg="sid", user_id_arg="uid")
 def handle_turn(sid, uid, message): ...
 
-with risicare.session_context(conversation_id, user_id=user_id):
-    with risicare.agent_context("agent-1", agent_role="worker"):
-        run_worker()
+with risicare.session_context(conversation_id, user_id=user_id):   # the session outside
+    with risicare.trace(name="turn"):                                # the run inside
+        with risicare.agent_context("agent-1", agent_role="worker"):
+            run_worker()
 ```
 
 Async code: use `async with risicare.async_session_context(...)` and
@@ -54,6 +61,7 @@ Async code: use `async with risicare.async_session_context(...)` and
 | A user id known inside the trace, with no session | `risicare.set_user(user_id)` | Writes `user.id` on the spans of the current trace. `set_session(id)` does the same for `session.id`; a session context wins over both |
 | A release or build version | `risicare.set_release("2.4.1")` inside the trace, or `init(service_version=...)` for every span | The Releases page groups traces by it |
 | Labels to filter by | `risicare.add_tags(["beta", "eu"])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
+| A generator (a `StreamingResponse`) that the client can stop reading, or work that can be cancelled | Nothing | A close (`GeneratorExit`) or a cancel (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) of a decorated function or a `with risicare.trace` block is not an error: no error status, no `error.code`; the span gets `risicare.cancelled`, `risicare.cancel_type` and `risicare.lifecycle.status` = `cancelled`. An exception raised while the close or cancel is handled is an error |
 
 ## Common mistakes
 
@@ -63,7 +71,7 @@ Async code: use `async with risicare.async_session_context(...)` and
 | `risicare.session_context()` with no id | `TypeError` | Pass the session id as the first argument |
 | `with risicare.agent(...)` | An error: `agent` is a decorator only | Use `agent_context` for a `with` block |
 | Expecting a new agent id per call from `@agent` | The id is fixed when the decorator is applied | Use `agent_context(agent_id, ...)` when the id changes per call |
-| `set_user`, `set_session`, `set_release` or `add_tags` outside a span | It sets nothing, returns `False` and logs one WARNING | Call it inside the trace |
+| `set_user`, `set_session`, `set_release` or `add_tags` outside a span | It sets nothing, returns `False` and logs one WARNING (with tracing off: no WARNING) | Call it inside the trace |
 | `user_id` passed to `@session(session_id=...)` as an argument | The user id is not read when `session_id=` is given | Use `session_context(session_id, user_id=...)` |
 
 ## Verification

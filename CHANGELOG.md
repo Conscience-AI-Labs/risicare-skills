@@ -3,6 +3,25 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.5.1
+
+Moves the skill to the SDK patch release `risicare` 0.16.1 (PyPI) and `risicare` 0.19.1 (npm). One SDK version is
+supported: the newest.
+
+- Error codes name the cause: an HTTP status, a cut model stream, a validation error, a guardrail tripwire. An error
+  that no rule matches reads `TOOL.EXECUTION.CRASHED` on a tool span and `ORCHESTRATION.LIFECYCLE.CRASHED` on any
+  other span. The error taxonomy lists the rules and the 23 codes the SDK can send.
+- Sessions: put the session outside the trace of a turn. The `session.end` marker is never a failed span.
+- A close or a cancel (a client that stops reading a stream, a cancelled Python task, a JavaScript error named
+  `AbortError` that ends `agent()` or `withSession()`) is not an error. An abort of the openai or Anthropic client
+  stays a failed call.
+- OpenAI Agents SDK: a span for each turn, so the tree shows the agent after a hand-off.
+- Python pools: a trace that is open when you submit work makes the whole batch one run. For one run per item, open
+  the trace in the task.
+- A 429 of the api is retried after its `Retry-After`, within stated bounds. JavaScript: a streamed OpenAI chat or
+  Anthropic answer has its text.
+- The key rule says what the SDK checks; a known limit of LangChain and LangGraph tools is stated as a limit.
+
 ## 0.5.0
 
 Moves the skill to the newest SDK release, `risicare` 0.16.0 (PyPI) and `risicare` 0.19.0 (npm). One SDK version is

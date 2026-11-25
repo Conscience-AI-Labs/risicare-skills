@@ -6,7 +6,7 @@ description: "Read when the user wants to pull a prompt from Risicare by name an
 
 ## Prerequisites
 
-- `risicare` 0.16.x, with `RISICARE_API_KEY` set. The key needs the scope
+- `risicare` 0.16.1 or later, with `RISICARE_API_KEY` set. The key needs the scope
   `prompts:read`. An Ingest key and a Secret key have it.
 - The prompt exists on the Prompts page of the dashboard, and the label points to a version.
   The user makes it there. No API key can create a prompt, save a version or move a label while the CI class is held.
@@ -89,6 +89,7 @@ the defaults, in seconds.
 Run the Verify loop. `prompt.source` is `server` or `cache` after a good pull. `stale` means
 that a refresh failed and the last good value is in use: one WARNING for each key each minute.
 `fallback` means that the pull failed: read the WARNING. `was refused (HTTP 403)` names the
-missing scope; `could not be pulled` names the reason (the name, the label, a timeout). Tell
+missing scope; `could not be pulled` names the reason (the name, the label, a timeout, or
+`rate_limited`: the api answered 429, and the SDK asks again only after its `Retry-After`). Tell
 the user which it was. The prompt keys are on the LLM span of an OpenAI or Anthropic call that got the compiled list, and of another
 provider's call inside `prompt.context()` or `prompt.run(fn, *args)`; on a framework LLM span only inside the block. The dashboard shows them as a chip `name@version`. Docs: [Use a prompt in code](https://risicare.ai/docs/prompts/sdk).

@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.16.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.16.1: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.16.0,<0.17` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.16.0,<0.17' 'risicare-core>=0.1.9'`. Do not pin
+2. Add `risicare>=0.16.1,<0.17` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.16.1,<0.17' 'risicare-core>=0.1.9'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -68,7 +68,7 @@ more positional arguments raises `TypeError`. Pass only what the user asks for, 
 | A serverless handler (AWS Lambda, Cloud Functions) | `risicare.init()` once at module level, and `risicare.flush()` at the end of each invocation. Never `shutdown()` in the handler | A warm process runs the next invocation with the same SDK. After `shutdown()` each span is dropped (`after_shutdown`, one WARNING), and the next `flush()` is `False` |
 | `multiprocessing` fork, gunicorn `--preload`, celery prefork | `risicare.flush()` at the end of the child's work | A forked child has no SIGTERM flush and can exit with `os._exit`. A SIGTERM in its first milliseconds can be lost (CPython clears it before the fork hooks run); gunicorn, systemd, Kubernetes and `docker stop` send SIGTERM again or SIGKILL. A SIGTERM handler installed after `init()` that calls the handler it found (CrewAI's telemetry does) makes a forked worker that never called `init()` drain the parent's client, then die, within `shutdown_timeout_s` |
 | `multiprocessing` spawn or forkserver | `risicare.init()` inside the child | A spawned child has no SDK state |
-| `multiprocessing.Pool` or `ProcessPoolExecutor` | `risicare.flush()` at the end of each task. With spawn (the default on macOS and Windows), also `initializer=risicare.init` | A `Pool` stops its workers with SIGTERM, and a fork worker has no exit drain. A spawn worker without `init()` sends nothing |
+| `multiprocessing.Pool` or `ProcessPoolExecutor` | `risicare.flush()` at the end of each task. With spawn (the default on macOS and Windows), also `initializer=risicare.init`. For one run per item, submit with no trace open and open the trace in the task | A `Pool` stops its workers with SIGTERM, and a fork worker has no exit drain. A spawn worker without `init()` sends nothing. With `auto_patch` (the default), a `ThreadPoolExecutor` or `ProcessPoolExecutor` task continues the trace that is open at submit: a trace around the batch makes the batch ONE run, and one failed task makes it read failed. A `multiprocessing.Pool` is not patched: its tasks never continue the parent's trace |
 | A request handler or an agent loop; named agents, sessions, phases | `@risicare.trace` around the unit of work. For named agents, sessions and phases (tiers 2 to 5): Stop. Return to the SKILL.md router | The trace groups its LLM calls; tiers 2 to 5 are in other references |
 | Its own SIGTERM handler (gunicorn sync worker, uvicorn) | Keep it, installed before `init()` | Your handler runs first. Then the SDK flushes for at most 1 s and goes on in the background while the server stops. A handler that calls `os._exit` at once leaves the queue unsent; a span that ends in the last instant before uvicorn re-raises the signal can be lost |
 | `RISICARE_TRACING=true`, `RISICARE_API_KEY` set, and no `init()` call | Keep it: this is tier 0, auto-init on `import risicare` | Same defaults as `init()`: `environment="development"`, no `service.name` |
@@ -78,7 +78,7 @@ more positional arguments raises `TypeError`. Pass only what the user asks for, 
 
 | Mistake | Symptom | Fix |
 |---|---|---|
-| No `RISICARE_API_KEY` | One WARNING `no API key is set. The SDK sends nothing to Risicare`; `is_enabled()` and `flush()` are `False` | Tell the user to set the key. The WARNING says `pass api_key="rsk-..."`: do not. The environment variable wins; never write the key in code |
+| No `RISICARE_API_KEY` | One WARNING `no API key is set. The SDK sends nothing to Risicare`; `is_enabled()` and `flush()` are `False` | Tell the user to set `RISICARE_API_KEY`. Never write the key in code |
 | Key only in a `.env` file | The same WARNING: the SDK does not read `.env` | Load it with `python-dotenv` before `init()` |
 | A second `init()` with other arguments | The new arguments are ignored without an error | Keep one `init()` at process start |
 | A boolean `RISICARE_*` switch with a value other than `true 1 yes on false 0 no off` | One WARNING. An unknown `RISICARE_TRACING`, or another switch that sends data when it is on, is off; the others keep their default. An empty `RISICARE_TRACE_CONTENT` is off, with one WARNING | Use those words (trimmed, any case). Leave `RISICARE_TRACING` unset |

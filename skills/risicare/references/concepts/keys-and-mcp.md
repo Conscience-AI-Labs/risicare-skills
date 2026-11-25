@@ -29,7 +29,8 @@ the CI secret store or to revoke it. The class badge is in Settings, API keys.
 - A call that answers 403 and names a scope needs a key of another class. Tell the user to
   make a Secret key; for `prompts:write` only a CI key holds it (held). Every class holds `scores:write`
   and `prompts:read`: a 403 for one of them means that the role of the key's maker may not hold it now. Do not retry with another header.
-- The key is opaque. Do not check its prefix, length or format. Never print it.
+- The key is opaque. Do not check its prefix, length or format. Never print it. The SDK writes one
+  WARNING when the key does not start with `rsk-`, `rski_` or `rsks_`, and still sends with it.
 
 ## What a key can reach by HTTP
 

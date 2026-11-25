@@ -8,6 +8,7 @@ With npm, write `npx risicare prompts ...`.
 
 `risicare prompts pull | push | status` keeps `prompts/<name>.json` files in step with the
 prompts in Risicare. It reads `RISICARE_API_KEY`, calls the api host only and never prints the key.
+It waits for the `Retry-After` of a 429 (one wait of at most 60 s, at most 5 retries, 120 s in all).
 
 | Command | What it does | Key |
 |---|---|---|

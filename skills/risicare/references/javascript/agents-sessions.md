@@ -26,7 +26,12 @@ description: "Read when the code has named agents or multi-turn conversations: a
    span inside it (guarded, as in setup), so the turn is one trace and has a trace id. Without
    the span, each call is its own trace and `getCurrentTraceId()` returns `undefined`.
 5. Run the Verify loop. Each `withSession` call (or `session()` wrapper call) adds one
-   `session.end` marker span, also for the same session id: count each one.
+   `session.end` marker span, also for the same session id: count each one. The marker is never
+   a failed span: `risicare.lifecycle.status` (`ok`, `error` or `cancelled`) holds how the session
+   ended. With the session outside the span, the marker is sent as a one-span trace of its own:
+   count it in a loopback sink. The dashboard does not show a trace that holds only the marker:
+   no extra trace row, not in the trace count or the error rate, and no `trace.error` webhook.
+   It is still one span of the quota.
 
 ## Code
 
@@ -56,6 +61,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | A user id known inside the trace, with no session | `setUser(userId)` | Writes `user.id` on the spans of the current trace. `setSession(id)` does the same for `session.id`; `withSession` wins over both |
 | A release or build version | `setRelease('2.4.1')` inside the trace, or `init({ serviceVersion })` for every span | The Releases page groups traces by it |
 | Labels to filter by | `addTags(['beta', 'eu'])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
+| Work that an `AbortSignal` can stop | Nothing | An error named `AbortError` (for example from `fetch` with a signal) that ends `agent()`, a phase wrapper, `session()` or `withSession()` is not an error: no error status, no `error.code`; the span and the `session.end` marker get `risicare.cancelled`, `risicare.cancel_type` = `AbortError` and `risicare.lifecycle.status` = `cancelled`. The `openai` and Anthropic clients throw `APIUserAbortError` on an abort: that is a failed run (`TOOL.EXECUTION.TIMEOUT`). A plain `startSpan` span and a provider span stay failed on an abort, except the `abort()` of an `openai` stream helper (a cancel) |
 | `role` values | `orchestrator`, `worker`, `supervisor`, `specialist`, `router`, `aggregator`, `broadcaster`, `critic`, `planner`, `executor`, `retriever`, `validator`, `reviewer`, `custom` | `AgentRole` members; `coordinator` is not one |
 
 ## Common mistakes
@@ -68,7 +74,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | `agent(...)` called per request | A new agent id per request | Wrap once at module scope |
 | `agentRole` in the options | Ignored; the option is `role` | Use `role` |
 | Expecting `metadata`, `version`, `turnNumber` or `parentSessionId` on spans | Stored in context only | Do not rely on them in the dashboard |
-| `setUser`, `setSession`, `setRelease` or `addTags` outside a span | It sets nothing, returns `false` and writes one WARNING | Call it inside the span |
+| `setUser`, `setSession`, `setRelease` or `addTags` outside a span | It sets nothing, returns `false` and writes one WARNING (with tracing off: no WARNING) | Call it inside the span |
 
 ## Verification
 

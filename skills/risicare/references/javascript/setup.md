@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 ## Steps
 
 1. Read the installed version with `npm ls risicare --depth=0` (exit 1 and `(empty)` means "not
-   installed") or from the lockfile. Never `require('risicare/package.json')`: the package does
-   not export it. If the version is older than 0.19.0: Stop. Return to the SKILL.md router.
-2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.19.0'`
-   (npm writes `^0.19.0`).
+   installed") or from the lockfile. Not `require('risicare/package.json')`: a release older than
+   0.19.1 does not export it. If the version is older than 0.19.1: Stop. Return to the SKILL.md router.
+2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.19.1'`
+   (npm writes `^0.19.1`).
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
@@ -68,7 +68,7 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 | A serverless handler (Lambda, a Vercel Node function) | `init()` once at module level, and `await flush()` before each invocation returns. Never `shutdown()` in the handler | `flush()` returns within its timeout (default 5000 ms). A warm process runs the next invocation with the same SDK. After `shutdown()` each span is dropped (`after_shutdown`, one WARNING), and the next `flush()` is `false` |
 | `process.exit()`, or a crash path | `await flush()` or `await shutdown()` before it | `process.exit()` skips the exit drain. By default an uncaught exception, or an unhandled rejection that ends the process, sends no spans. `init({ flushOnCrash: true })` or `RISICARE_FLUSH_ON_CRASH=true` (Node only, off by default) tries to send the queue first: set it only when the user asks. It sends only to an IP endpoint, or to a host name after one successful export (plain `http`: only a loopback address), so a crash before the first export can send nothing. It waits at most 2,000 ms when no other code handles the error; when other code (Sentry, PM2, a listener) handles it, it does not wait. With a policy that allows only the private path (an `/etc/hosts` or `hostAliases` entry), keep it off: KNOWN-ISSUE (risicare-sdk #228) |
 | A process that must stop in a fixed time | `await shutdown(timeoutMs)` | Only `shutdown()` stops an export. After `flush()` returned `false`, a stalled export kept Node alive for up to about 20 s |
-| Its own `SIGTERM` or `SIGINT` listener (a graceful `server.close()`) | Keep it, before or after `init()`. In it, `await flush()` before any `process.exit()` | The SDK does not shut down at the signal: it flushes at once and every 250 ms while the server stops, drains at `beforeExit`, and shuts down at `shutdownTimeoutS` after the signal if the process still runs. `isEnabled()` is `true` in the listener. A listener that calls `process.exit()` at once leaves the queue unsent; do not count on a WARNING for it |
+| Its own `SIGTERM` or `SIGINT` listener (a graceful `server.close()`) | Keep it, before or after `init()`. In it, `await flush()` before any `process.exit()` | The SDK does not shut down at the signal: it flushes at once and every 250 ms while the server stops, drains at `beforeExit`, and shuts down at `shutdownTimeoutS` after the signal if the process still runs. `isEnabled()` is `true` in the listener. A listener that calls `process.exit()` at once leaves the queue unsent; one WARNING at exit names the spans that were queued or in an export |
 | Next.js, Cloudflare Workers, Vercel Edge, Deno Deploy | Ask the user; Node runtime only | No test or doc covers these runtimes |
 | A request handler or an agent loop | The guarded span from the code above around the unit of work | Groups its LLM calls into one trace |
 | Named agents, sessions, phases | Stop. Return to the SKILL.md router | Tiers 2 to 5. JavaScript has no tier 0 |

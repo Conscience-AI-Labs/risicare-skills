@@ -8,7 +8,9 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 - Setup is done, with `RISICARE_API_KEY` set. `score()` sends nothing without a key. An Ingest
   key can send scores.
-- The api host limits scores to 3,000 requests per 5 min per IP address.
+- The api host limits scores to 3,000 requests per 5 min per IP address. The SDK sends a score
+  again after the `Retry-After` of a 429 (one wait of at most 10 s, at most 2 retries, 20 s in
+  all, in the background); a longer wait fails the score at once, with a WARNING.
 - The code has a point where a judgment is known, or an `except` block that handles an error
   and continues.
 
@@ -60,12 +62,13 @@ if not risicare.flush():                    # waits for the score requests
 | A failure category of the project | `failure_class=` (2 to 63 lowercase letters, digits, underscores) | The api answers 422 for a class that the project does not have |
 | A score that belongs to one step | `span_id=` of that span, with `trace_id=` | Ties the score to the span |
 | Free text with the score | `comment=` (at most 4,096 characters) | It passes through `mask=` under the key `score.comment`. It is sent also with content capture off: KNOWN-ISSUE (risicare-sdk #68) |
-| An exception that is caught and not re-raised | `risicare.report_error(exc)` | Records it with a coarse `error.code`. A cancel (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) gets no code. Outside a span, the same error makes at most one span per 5 min. Inside a span, each call is a child step `error:<Type>`, and the span is not marked as ended in error |
+| An exception that is caught and not re-raised | `risicare.report_error(exc)` | Records it with an `error.code` (the rules of the error taxonomy). A cancel (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) makes an error span with no code. Outside a span, the same error makes at most one span per 5 min. Inside a span, each call is a child step `error:<Type>`, and the span is not marked as ended in error |
 | An exception that propagates out of a traced function | Nothing | The trace span records it and sets `error.code` |
 
 `trial=` (1 to 1,000) needs `experiment_id=` (1 to 128 characters). `evals.run` sets both; do
-not set them by hand for a run that it makes. An error that the SDK cannot classify gets
-`TOOL.EXECUTION.CRASHED`, severity 5. `report_error(exc, *, name=None, attributes=None)`
+not set them by hand for a run that it makes. An error that no rule matches gets
+`TOOL.EXECUTION.CRASHED` on a tool span and `ORCHESTRATION.LIFECYCLE.CRASHED` on any other span
+(a `report_error` span is not a tool span), severity 5. `report_error(exc, *, name=None, attributes=None)`
 makes a span `error:{ExceptionType}`: inside a span, as its child step. It never raises.
 
 ## Common mistakes
