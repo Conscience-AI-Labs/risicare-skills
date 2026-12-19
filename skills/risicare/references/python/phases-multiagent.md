@@ -15,7 +15,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
    → decide. Running a tool or an action → act. Reading a result → observe.
 2. Decorate each step function with its phase decorator: `@risicare.trace_think`,
    `@risicare.trace_decide`, `@risicare.trace_act` or `@risicare.trace_observe`. Each call
-   becomes one span with that phase.
+   becomes one span with that phase. With content capture on, the span records the arguments and the return value.
 3. For a block inside a function, use `with risicare.trace_think("name"):` (also
    `trace_decide`, `trace_act`). `trace_observe` has no `with` form.
 4. For agent-to-agent traffic, decorate the function that sends or hands off:
@@ -24,7 +24,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 
 ## Code
 
-<!-- checked against risicare 0.16.0; `target=` form proven by probe, not by a test -->
+<!-- checked against risicare 0.18.0; `target=` form proven by probe, not by a test -->
 ```python
 @risicare.trace_think
 def analyse(task): ...
@@ -56,6 +56,7 @@ replaces the default: `@risicare.trace_decide("choose-tool")` gives `choose-tool
 | One agent sends a message to another | `@risicare.trace_message(target=..., target_name=...)` | Kind `message`, phase COMMUNICATE |
 | One agent hands a task to another | `@risicare.trace_delegate(target=..., target_name=...)` | Kind `delegation`, phase COORDINATE |
 | One agent runs a group of agents | `@risicare.trace_coordinate` | Kind `coordination`, phase COORDINATE |
+| A step whose arguments or result must not be stored (a document, a secret under a plain name) | `capture_input=False` or `capture_output=False` on its decorator | The SDK does not read that value at all |
 
 `SemanticPhase` is exported by `risicare`: `from risicare import SemanticPhase`.
 
@@ -63,7 +64,7 @@ replaces the default: `@risicare.trace_decide("choose-tool")` gives `choose-tool
 
 | Mistake | Symptom | Fix |
 |---|---|---|
-| `with risicare.trace_observe(...)` or `@risicare.trace_observe("name")` | `TypeError` or `AttributeError`: decorator only, no positional name | Use bare `@risicare.trace_observe` or `name=` |
+| `with risicare.trace_observe(...)` | `TypeError`: decorator only | Decorate the function: `@risicare.trace_observe` or `@risicare.trace_observe("name")` |
 | `with risicare.trace_message(...)` (also delegate, coordinate) | `TypeError`: decorator only | Decorate the sending function |
 | `phase_context("think")` | `AttributeError: 'str' object has no attribute 'value'` | `phase_context(SemanticPhase.THINK)` |
 | Phase decorators on every small helper | Noise in the trace | Decorate only the agent loop's steps |

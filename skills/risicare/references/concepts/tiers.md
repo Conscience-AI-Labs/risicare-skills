@@ -62,6 +62,6 @@ higher tier only when the code shows the need, and say why in the detection summ
   An error that no SDK rule matches reads `TOOL.EXECUTION.CRASHED` on a tool span and
   `ORCHESTRATION.LIFECYCLE.CRASHED` on any other span.
   An exception that leaves a traced function is recorded without extra code.
-- Prompt and completion text is sent by default at every tier. Tell the user. `trace_content=False` / `traceContent: false` turns it off.
+- Prompt and completion text is sent by default at every tier, and so are the arguments and return value of decorated or wrapped functions (Python `@risicare.trace` at tier 1; agents and phases from tier 2). Tell the user. `trace_content=False` / `traceContent: false` turns it off.
 - Prompts pulled from Risicare, and evaluation runs with a gate, are not tiers. Add them when
   the user asks for them.

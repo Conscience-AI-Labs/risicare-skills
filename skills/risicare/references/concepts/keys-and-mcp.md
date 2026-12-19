@@ -64,7 +64,7 @@ claude mcp add --transport http risicare https://app.risicare.ai/api/mcp --heade
   `git status` before a commit.
 - Only a Secret key reads traces, sessions and agents through this server. Do not add the
   application's Ingest key: every trace read answers 403. The answers hold the prompt and
-  completion text when content capture is on (the default). Tell the user that.
+  completion text, and the arguments and return values of decorated functions, when content capture is on (the default). Tell the user that.
 
 | Tools | Key |
 |---|---|
@@ -82,7 +82,10 @@ claude mcp add --transport http risicare https://app.risicare.ai/api/mcp --heade
 - Use a separate Secret key for the MCP client. Keep it only in the client's own config file, which is not committed, never in the application's environment. A Secret key also holds write scopes, though this server only reads.
 - An answer is the JSON of the Risicare API as text, at most 200,000 characters. A cut answer
   has `"truncated": true` and a note with counts: use a smaller `limit`, a `cursor`, or a narrower
-  time range. No tool reads the cut part of one long trace yet.
+  time range. `get_trace`: count the spans you received against `span_count`, and pass `spans_next_cursor` as `span_cursor`
+  while one is given. If spans are still missing, tell the user, and point to the trace page of the dashboard: it shows all.
+- `list_traces` leaves out the trial traces of an evaluation run: pass `filter: "experiment:any"`. `cost_breakdown` and
+  `list_agents` do not count them (measured 2026-12-19).
 - `get_trace_by_span` needs a time range. Most list tools take `limit` (default 20, at most 100).
 - No tool exists for: the prompt list and versions, labels, dashboards, the run series, trace
   delete, any write. Tell the user to use the dashboard.

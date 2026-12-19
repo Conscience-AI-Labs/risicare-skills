@@ -6,7 +6,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Prerequisites
 
-- CPython 3.10 or later.
+- CPython 3.10 or later. The package lists 3.10 to 3.12; the SDK's CI also runs 3.13 and 3.14, not as a claim of support. On 3.14 pip refuses the extras `crewai`, `frameworks` and `all` (crewai declares Python < 3.14); uv installs that crewai anyway: CrewAI on 3.14 is not tested.
 - The user has a project API key from the Risicare dashboard. Sign-up is by invitation only.
 - You output the detection summary.
 
@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.16.1: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.18.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.16.1,<0.17` and `risicare-core>=0.1.9` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.16.1,<0.17' 'risicare-core>=0.1.9'`. Do not pin
+2. Add `risicare>=0.18.0,<0.19` and `risicare-core>=0.1.11` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.18.0,<0.19' 'risicare-core>=0.1.11'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -32,17 +32,17 @@ description: "Read when adding Risicare to a service for the first time: install
 7. Group each unit of work in `@risicare.trace` or `with risicare.trace(name=...)`. An LLM call
    outside a trace becomes its own trace.
 8. In a short-lived process, call `risicare.flush()` once before exit.
-9. Tell the user that the SDK sends prompt and completion text by default, with the tool definitions,
-   the whole message list and the tool-call arguments of OpenAI and Anthropic calls (also streams). To keep text in the
-   process: `risicare.init(trace_content=False)` or `RISICARE_TRACE_CONTENT=false`. Do not turn
-   it off unasked. With it off, the SDK withholds most error text, not all of it.
+9. Tell the user that the SDK sends prompt and completion text by default, with the tool definitions, the whole message list and the
+   tool-call arguments of OpenAI and Anthropic calls (also streams), and the arguments and return value of each decorated function. It
+   redacts only secret-NAMED values and URL credentials. To keep text in the process: `risicare.init(trace_content=False)` or
+   `RISICARE_TRACE_CONTENT=false`. Do not turn it off unasked. With it off, the SDK withholds most error text, not all of it.
 10. Run the Verify loop. `[risicare] Tracing configured — endpoint: …, service: …. Delivery is not checked yet: …`
-    is not delivery: a wrong key prints it too, then the 401 WARNING, and `flush()` is `False`. The proof is
-    the Verify loop and the trace in the dashboard.
+    is not delivery: a wrong key prints it too, then the 401 WARNING. `[risicare] Delivery confirmed: <endpoint> accepted the first batch (N spans).`
+    comes once per process, after the first accepted batch. `quiet=True` or `RISICARE_QUIET=true` turns off these two lines, never a WARNING. The proof is the Verify loop.
 
 ## Code
 
-<!-- checked against risicare 0.16.0 -->
+<!-- checked against risicare 0.18.0 -->
 ```python
 import openai
 import risicare

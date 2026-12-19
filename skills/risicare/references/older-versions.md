@@ -1,11 +1,11 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.16.1 or npm 0.19.1, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.18.0 or npm 0.21.0, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.16.1 and npm `risicare`
-0.19.1 today. This skill teaches only that version. An older install is not supported: upgrade it.
+One SDK version is supported: the newest release, PyPI `risicare` 0.18.0 and npm `risicare`
+0.21.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
 ## Read the installed version
@@ -22,8 +22,8 @@ Say these in your own words before you change code. They are the user's decision
 
 - Content. The newest release sends prompt and completion text by default, and for OpenAI and
   Anthropic calls also the tool definitions, the whole message list, the system prompt and the
-  arguments of the tool calls of the answer. Ask
-  whether to send it. To keep it in the process: `trace_content=False`, `traceContent: false` or
+  arguments of the tool calls of the answer, and the arguments and return value of decorated or wrapped
+  functions. It redacts only secret-NAMED values and URL credentials. Ask whether to send it. To keep it in the process: `trace_content=False`, `traceContent: false` or
   `RISICARE_TRACE_CONTENT=false`.
 - An upgrade can change what is sent and how it is named, also with that switch set:
   - JavaScript `init({ apiKey: '' })` no longer turns tracing off: it reads `RISICARE_API_KEY`.
@@ -65,21 +65,23 @@ Say these in your own words before you change code. They are the user's decision
     wrapper or `withSession` (not the `APIUserAbortError` of the openai and Anthropic clients) is not an error (`risicare.lifecycle.status` = `cancelled`), so failed-trace counts go down. OpenAI
     Agents: one more span per turn (`openai_agents.agent/<agent>`); its LLM and tool spans are one level
     deeper. JavaScript: a streamed OpenAI chat or Anthropic answer has its completion text (content on).
+  - From Python 0.17.0 and npm 0.20.0: the decorators and wrappers record the arguments and the return value (content on); a secret-named value and URL credentials are `<redacted>`; `risicare eval gate` with no criterion exits 101 (was 0); a LangGraph `interrupt()` is ok, not an error; a status message is cut at 500 code points; `init(metadata=...)` is on every span; `restore_trace_context()` does not adopt the session of a header; with content off a stack has no source line; a trial has one more span for each check (`risicare.eval.check`); tool-call arguments are compact JSON; a trace that lost spans has `risicare.trace.dropped_spans`; a stderr line follows the first accepted batch (`quiet` turns it off).
+    JavaScript also: the crash send is on by default; the `exception` event is gone (read `exceptions[]`); a cancel on any span is not an error, a timeout is one; a LangGraph node span is `langchain.chain/<node>` and a stopped graph run is a cancel; a class instance in content is `<unserializable TypeName>`; `extractTraceContext()` gives both ids or neither. Filters, alert rules and scripts on the old values change.
+  - From Python 0.18.0 and npm 0.21.0: eight faults get a new `error.code` (an HTTP 5xx other than 504: `TOOL.EXECUTION.CRASHED`; a gateway timeout: `TOOL.EXECUTION.TIMEOUT`; a stream cut on the network: `TOOL.EXECUTION.DEPENDENCY_FAILED`; a JSON parse failure gets a JSON code only when its text names the origin; all rules: `error-taxonomy.md`). Against an endpoint that sends the header `X-Risicare-Max-Span-Bytes`, long prompt and answer text goes whole. Text that the SDK cuts ends with `... [truncated]`, and `risicare.content.cut` names the key. A body above 65,536 bytes goes with gzip (`compress` is `auto`). Filters, alert rules and scripts on the old codes change.
   - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or
     on google-genai 0.x (`partially_instrumented`).
   - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or
     `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.16.1, npm 0.19.1 and `risicare-core` 0.1.9 need no paid subscription: the
-  terms of service of the user's organization apply. `risicare-core` 0.1.8 asks for a paid
-  subscription, and Python 0.16.1 accepts it: install `risicare-core>=0.1.9`.
+  proprietary. Python 0.18.0, npm 0.21.0 and `risicare-core` 0.1.11 need no paid subscription: the
+  terms of service of the user's organization apply. Python 0.18.0 needs `risicare-core>=0.1.11`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.16.1,<0.17' 'risicare-core>=0.1.9'`. JavaScript:
-   `npm install 'risicare@^0.19.1'`. Use the project's package manager. A specifier such as
+2. Python: `pip install -U 'risicare>=0.18.0,<0.19' 'risicare-core>=0.1.11'`. JavaScript:
+   `npm install 'risicare@^0.21.0'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
 3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host.

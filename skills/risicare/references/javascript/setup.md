@@ -6,7 +6,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Prerequisites
 
-- Node 18 or later. Node 18 is the stated floor and is not tested: KNOWN-ISSUE (risicare-sdk #60).
+- Node 18 or later (the package's `engines`). The SDK's CI tests Node 22, 24 and 26; Node 18 and 20 are not tested: KNOWN-ISSUE (risicare-sdk #60).
   The SDK is for the Node runtime only; no edge build exists.
 - The user has a project API key from the Risicare dashboard. Sign-up is by invitation only.
 - You output the detection summary.
@@ -15,9 +15,9 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version with `npm ls risicare --depth=0` (exit 1 and `(empty)` means "not
    installed") or from the lockfile. Not `require('risicare/package.json')`: a release older than
-   0.19.1 does not export it. If the version is older than 0.19.1: Stop. Return to the SKILL.md router.
-2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.19.1'`
-   (npm writes `^0.19.1`).
+   0.19.1 does not export it. If the version is older than 0.21.0: Stop. Return to the SKILL.md router.
+2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.21.0'`
+   (npm writes `^0.21.0`).
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
@@ -32,17 +32,19 @@ description: "Read when adding Risicare to a service for the first time: install
    the user's own work. An LLM call outside a span is its own trace.
 8. In a short-lived process, `await flush()` before exit. It waits at most 5000 ms by default
    (`flush(timeoutMs)`). It only waits: it never stops a request that is already sent.
-9. Tell the user that `patchOpenAI` and `patchAnthropic` send prompt and completion text by
-   default, with the tool definitions, the whole message list and the arguments of the tool calls
-   of the answer (also of a stream and of the `openai` stream helpers). Tool-call names, their count
-   and the finish or stop reason are sent also with content off. To keep text in the process:
-   `init({ traceContent: false })` or `RISICARE_TRACE_CONTENT=false`. Do not turn it off unasked.
-   With it off, the SDK withholds most error text, not all of it.
-10. Run the Verify loop.
+9. Tell the user that the provider patches send prompt and completion text by default (`patchOpenAI` and `patchAnthropic` also the tool
+   definitions, the whole message list and the tool-call arguments of the answer, also of a stream and of the `openai` stream helpers), and
+   that `agent()` and the phase wrappers record the arguments and the return value of the function. It redacts only secret-NAMED values and
+   URL credentials; a class instance is `<unserializable TypeName>`. Tool-call names, their count and the finish or stop reason are sent
+   also with content off. To keep text in the process: `init({ traceContent: false })` or `RISICARE_TRACE_CONTENT=false`. Do not turn it off
+   unasked. With it off, the SDK withholds most error text, not all of it.
+10. Run the Verify loop. At `init()` (key set, tracing on, `debug` off) stderr shows `Tracing configured — endpoint: …, service: … Delivery is
+    not checked yet: …`; after the first accepted batch, once per process, `[risicare] Delivery confirmed: <endpoint> accepted the first batch
+    (N spans).` `quiet: true` or `RISICARE_QUIET=true` turns these lines off, never a WARNING. The proof is the Verify loop.
 
 ## Code
 
-<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import OpenAI from 'openai';
 import { init, flush, getTracer } from 'risicare';
@@ -66,7 +68,7 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 | If code shows | Add | Why |
 |---|---|---|
 | A serverless handler (Lambda, a Vercel Node function) | `init()` once at module level, and `await flush()` before each invocation returns. Never `shutdown()` in the handler | `flush()` returns within its timeout (default 5000 ms). A warm process runs the next invocation with the same SDK. After `shutdown()` each span is dropped (`after_shutdown`, one WARNING), and the next `flush()` is `false` |
-| `process.exit()`, or a crash path | `await flush()` or `await shutdown()` before it | `process.exit()` skips the exit drain. By default an uncaught exception, or an unhandled rejection that ends the process, sends no spans. `init({ flushOnCrash: true })` or `RISICARE_FLUSH_ON_CRASH=true` (Node only, off by default) tries to send the queue first: set it only when the user asks. It sends only to an IP endpoint, or to a host name after one successful export (plain `http`: only a loopback address), so a crash before the first export can send nothing. It waits at most 2,000 ms when no other code handles the error; when other code (Sentry, PM2, a listener) handles it, it does not wait. With a policy that allows only the private path (an `/etc/hosts` or `hostAliases` entry), keep it off: KNOWN-ISSUE (risicare-sdk #228) |
+| `process.exit()`, or a crash path | `await flush()` or `await shutdown()` before it | `process.exit()` skips the exit drain. An uncaught exception, or an unhandled rejection that ends the process, sends the queue first (`flushOnCrash`, on by default, Node only), also right after `init()`. It waits at most 2,000 ms. It sends only to an endpoint that the export reaches directly: behind a proxy or with a custom `fetch` dispatcher it sends nothing (a custom dispatcher: one information line). A `fetch` polyfill that uses a proxy is not seen: the crash send goes direct, so set `flushOnCrash: false` in a network that allows only proxy egress. It finds the address with the system resolver (`/etc/hosts` and `hostAliases` apply), and a slow resolver can hold the exit for some seconds: an IP address in the endpoint needs no lookup. On AWS Lambda it is best effort: `await flush()` in the handler. Turn it off (`init({ flushOnCrash: false })` or `RISICARE_FLUSH_ON_CRASH=false`) only when the user asks |
 | A process that must stop in a fixed time | `await shutdown(timeoutMs)` | Only `shutdown()` stops an export. After `flush()` returned `false`, a stalled export kept Node alive for up to about 20 s |
 | Its own `SIGTERM` or `SIGINT` listener (a graceful `server.close()`) | Keep it, before or after `init()`. In it, `await flush()` before any `process.exit()` | The SDK does not shut down at the signal: it flushes at once and every 250 ms while the server stops, drains at `beforeExit`, and shuts down at `shutdownTimeoutS` after the signal if the process still runs. `isEnabled()` is `true` in the listener. A listener that calls `process.exit()` at once leaves the queue unsent; one WARNING at exit names the spans that were queued or in an export |
 | Next.js, Cloudflare Workers, Vercel Edge, Deno Deploy | Ask the user; Node runtime only | No test or doc covers these runtimes |

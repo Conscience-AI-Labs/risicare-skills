@@ -34,7 +34,7 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 ## Code
 
-<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { getTracer, score, reportError, flush, getMetrics } from 'risicare';
 const tracer = getTracer(); // undefined before init(): then the work runs untraced
@@ -61,7 +61,7 @@ if (!(await flush())) console.warn('risicare: not delivered', getMetrics().faile
 | A failure category of the project | `failureClass` (2 to 63 lowercase letters, digits, underscores) | The api answers 422 for a class that the project does not have |
 | A score that belongs to one step | `spanId` of that span, with `traceId` | Ties the score to the span |
 | Free text with the score | `comment` (at most 4,096 characters) | It passes through `mask` under the key `score.comment`. It is sent also with content capture off: KNOWN-ISSUE (risicare-sdk #68) |
-| An error that is caught and not re-thrown | `reportError(err)` | Makes an error span with an `error.code` (an `AbortError` gets none); the same error makes at most one span per 5 min |
+| An error that is caught and not re-thrown | `reportError(err)` | Makes an error span with an `error.code` (a cancel keeps the error status, gets the cancel marker and no code); the same error makes at most one span per 5 min |
 | An error thrown inside `startSpan` | Nothing | The span records it and sets `error.code` |
 
 `trial` (1 to 1,000) needs `experimentId` (1 to 128 characters). `runDataset` sets both; do not

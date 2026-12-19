@@ -25,7 +25,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.16.0 -->
+<!-- checked against risicare 0.18.0 -->
 ```python
 import risicare
 risicare.init()
@@ -52,7 +52,7 @@ state = risicare.get_instrumented_modules()["anthropic"]["state"]   # "instrumen
 | Framework (module) | Status | Notes |
 |---|---|---|
 | LangChain (`langchain`, `langchain_core`) | verified | One LLM span per model call. Its spans join the enclosing trace, session and agent. `stream()` and `astream()` work; with the `langchain-openai` defaults their LLM spans have no token counts. A classic `AgentExecutor` run (`langchain-classic`) is one trace, with the executor span as its root; with no agent current, it is an AGENT span named `AgentExecutor`. A `break` out of a stream is not an error. A known limit (LangGraph too): inside a tool, a `report_error()` step, a provider call or a decorator span is a child of the span around the graph or chain, not of the tool span; name the tool in the `report_error` message. A tool that raises still marks its own tool span failed. Manual handler: `from risicare.integrations.langchain import RisicareCallbackHandler` |
-| LangGraph (`langgraph`) | verified | As LangChain, plus one graph span per `invoke()`, `stream()` or `astream()`. With no agent current, an unnamed graph is the agent `LangGraph`. Each failed span (the graph span, its chain span, the failed node) has one exception record |
+| LangGraph (`langgraph`) | verified | As LangChain, plus one graph span per `invoke()`, `stream()` or `astream()`. With no agent current, an unnamed graph is the agent `LangGraph`. Each failed span (the graph span, its chain span, the failed node) has one exception record. An `interrupt()` (human in the loop), `NodeInterrupt` or `ParentCommand` ends its spans ok, with no record: the SDK does not mark a pause. A drain stop (`GraphDrained`) gets the cancel marker. A `break` out of `graph.stream()` is not an error, but it has no cancel marker yet: the graph span ends with no status |
 | LlamaIndex (`llama_index`) | verified | Its spans join the enclosing trace, session and agent. Outside a trace, each top-level step (index build, query) is its own trace. One `llamaindex.llm` span per model request, with the tokens. A helper around the call (`predict`, `structured_predict`) is an internal `llamaindex.component/...` span. Suppresses the provider span, also in a stream. A stream span ends when the stream ends |
 | Instructor (`instructor`) | known defect | Two `instructor.create/<Model>` spans per call, plus the provider span |
 | Pydantic AI (`pydantic_ai`) | known defect | One agent span per `run()`, `run_sync()` or `run_stream()`, with the run's token totals, plus the provider spans. Tools have no span: KNOWN-ISSUE (risicare-sdk #123) |
@@ -75,7 +75,7 @@ LlamaIndex workflow agents put the agent of each turn on its spans. With `servic
 | Prompt text is in spans, and the user did not expect it | Content capture is on by default: provider and framework spans carry prompt and completion text | Tell the user. `trace_content=False` turns it off; the project content setting can drop it too |
 | User data in a tool name | Tool-call names, the count and the finish or stop reason are sent also with content off, also for a stream | Keep user data out of tool names |
 | A generator that holds an open Risicare block (trace, session, agent, phase), not read to its end (`async for ... break`) | Later spans in that task join one trace: KNOWN-ISSUE (risicare-sdk #64) | Read it to its end inside the span, or close it there (`contextlib.aclosing`) |
-| A provider stream not read to its end and not closed (`for ... break`) | Its LLM span is exported only at `shutdown()` or at exit, with `stream.end_reason` = `shutdown`; a `flush()` before that does not have it | Read the stream to its end, or call `stream.close()` |
+| A provider stream not read to its end and not closed (`for ... break`) | Its LLM span is exported only at `shutdown()` or at exit, with `stream.end_reason` = `shutdown` and no status; a `flush()` before that does not have it. The dashboard shows that step as "Stream not finished": not ok and not an error. A stream object that is dropped and collected ends ok, with no `stream.end_reason` | Read the stream to its end, or call `stream.close()` |
 
 ## Verification
 

@@ -44,8 +44,8 @@ scheduled; then spans sent there fail, with an export WARNING. Do not send new c
 | 200 `{accepted: 0, rejected: 0}` | The SDK counts the batch as not delivered (`transport_refused`) and does not send it again |
 | 200 with `reason: monthly_quota_exceeded` | The organisation used its monthly event quota. The gateway stores nothing. The SDK pauses the export (300 s), keeps the spans in its queue (a span that ends in the pause has no content) and then sends one batch as a probe. A span is lost (`quota_exceeded`) only when the queue overflows or a probe is discarded |
 | 401; 429 `RATE_LIMIT_EXCEEDED` | 401: missing or refused key. 429: gateway rate limit, by default: 10,000 requests/s per project, 100 requests/s per IP. Has `Retry-After`. The edge's 429 has none |
-| 503 `TOO_MANY_SPANS`, `TOO_MANY_ATTRIBUTES` | Over the per-request cap: 10,000 spans or 24,000 attribute pairs. Permanent for that payload: a retry fails again |
-| 413 `PAYLOAD_TOO_LARGE`, `DECOMPRESSED_PAYLOAD_TOO_LARGE` | Request body over 10 MB, or a gzip body that inflates past it. The SDK splits the batch in two, one time; a half that gets 413 again is dropped (`too_large`) |
+| 413 `TOO_MANY_SPANS`, `TOO_MANY_ATTRIBUTES` | Over the per-request cap: 10,000 spans or 24,000 attribute pairs. Permanent for that payload. The SDK splits the batch, as for any 413 |
+| 413 `PAYLOAD_TOO_LARGE`, `DECOMPRESSED_PAYLOAD_TOO_LARGE` | Request body over 10 MB, or a gzip body that inflates past it. The SDK splits the batch in two, and each part again, down to one span (0.1 s apart); it splits a body over 8 MiB before the send. It sends a single span that gets 413 one more time with only its facts (ids, name, status, times, error, model, usage); a 413 to that drops it (`too_large`) |
 | 503 `QUEUE_NEAR_CAPACITY`, `REDIS_MEMORY_HIGH`, `BUFFER_FULL`, `ENQUEUE_UNCONFIRMED` | The spans were not queued (load shedding or a queue failure); retry later |
 
 The SDK reads this answer for you. It retries 408, 429, 500, 502, 503, 504, a connection error
@@ -54,7 +54,7 @@ and a timeout, with backoff (it reads `Retry-After`), for up to 300 s for each b
 longer than that loses spans. Every other answer (401, 403, 404, 422, a redirect, a 2xx that is
 not an ack) is sent one time and dropped as `transport_refused`. Each drop writes a WARNING.
 The metrics give the counts: exported spans (accepted only), rejected spans, and dropped spans
-by reason (`unacknowledged`: the answer does not account for the span).
+by reason (`unacknowledged`: the answer does not account for the span), and spans sent again with only their facts (`facts_resent_spans` / `factsResentSpans`).
 
 ## Content and PII
 
@@ -63,20 +63,21 @@ by reason (`unacknowledged`: the answer does not account for the span).
   setting is off; then the gateway replaces it with `<risicare:content-omitted>`.
 - With capture on, an OpenAI or Anthropic call also sends the tool definitions, the system
   instructions and the whole message list (`gen_ai.tool.definitions`,
-  `gen_ai.system_instructions`, `gen_ai.input.messages`; the list is cut at 49,152 bytes,
-  `max_input_messages_bytes` / `maxInputMessagesBytes`, 1,024 to 65,535). The `is_error` flag of an Anthropic tool
+  `gen_ai.system_instructions`, `gen_ai.input.messages`; with no span-limit header (below) the list is cut at 49,152 bytes,
+  `max_input_messages_bytes` / `maxInputMessagesBytes`, 1,024 to 65,535; else it follows the span limit). The `is_error` flag of an Anthropic tool
   result stays in that list. The arguments of the tool calls of the answer, also of a stream, are content too
-  (`gen_ai.completion.0.tool_calls.{j}.arguments`: the first 5 calls, each cut at 10,000 characters, after `mask`; the two SDKs can write the same
+  (`gen_ai.completion.0.tool_calls.{j}.arguments`, after `mask`; the two SDKs can write the same
   arguments with other spacing and other escapes, so parse them, do not compare the text).
-  Python: the framework integrations send text too (a tool span: `tool.input` and `tool.output`). JavaScript: only `patchOpenAI` and `patchAnthropic` send text,
-  also from the `openai` stream helpers.
+  The framework integrations send text too (a tool span: `tool.input` and `tool.output`). JavaScript: every provider patch, the LangChain handler and the Vercel AI patch send the text that the Python SDK sends for the same call; the integrations reference names the gaps.
+- The decorators and wrappers (Python `@agent`, `@trace`, the phase decorators; JavaScript `agent()`, the phase wrappers) record the arguments and the return value of the function: an agent span has `gen_ai.input.messages` (role `user`) and `gen_ai.output.messages`, another span `input.value` and `output.value`. `capture_input=False` / `capture_output=False` (JavaScript `captureInput: false` / `captureOutput: false`) turn it off for one function.
+- How much text goes: a 2xx answer of the gateway carries its limit for one span, `X-Risicare-Max-Span-Bytes` (the Risicare gateway sends 5,242,880; measured 2026-12-19). Before the first answer of a process, and while the newest answer has the header, the SDK sends each text whole while the span fits (the header value, else 5 MiB; `max_span_bytes` / `maxSpanBytes` / `RISICARE_MAX_SPAN_BYTES` sets a lower cap, 16,384 to 5 MiB). After an answer with no header, it cuts as before: 10,000 characters for one message or answer, the first 10 messages and the first 5 tool calls, 131,072 bytes of text for one span; it writes one INFO line `the endpoint does not take full content`. A cut text ends with `... [truncated]`, and the span attribute `risicare.content.cut` names each cut key with its reason (`value_cap`, `item_count`, `span_budget`, ...; key names and sizes only). A value that JSON cannot write (NaN, infinity; JavaScript also a BigInt or a cycle) is `<risicare:content-omitted>` (`value_unreadable`), and the span is still sent; a Python value that holds itself is `... [truncated]` (`value_cap`). A body above 65,536 bytes goes with gzip (`compress` / `RISICARE_COMPRESS`, default `auto`); a 415 answer turns gzip off with one WARNING.
 - To keep text in the process: `init(trace_content=False)`, `init({ traceContent: false })` or
   `RISICARE_TRACE_CONTENT=false`. The argument wins over the variable. Then provider spans
   carry no text, and a content attribute set by hand becomes `<risicare:content-omitted>`.
   The project setting acts after the text has left the process.
 - With content off, the SDK withholds most error text: the status message, the exception messages and their copies in a stack, `error.message`, `exception.message` and `error.stack`. The type, `error.code`, the status and the stack frames stay. `error_text=True` / `errorText: true` sends the text, which can repeat the prompt: set it only when the user asks.
-- Sent also with content off: the names of the first 5 tool calls, the tool count and the finish or stop reason (also of a stream; no option turns them off), the request parameters, the prompt keys (`risicare.prompt.*`) and a score comment: KNOWN-ISSUE (risicare-sdk #68). Error text that still leaves the process: the error of an evaluation trial and the message of a check that raises: KNOWN-ISSUE (risicare-sdk #210); a line with the exact shape of a stack frame, and the source line after a Python frame (a literal in a `raise` line); the attributes `error`, `error.details` and `exception`: KNOWN-ISSUE (risicare-sdk #206); an attribute that the code sets under another key; and all of it when `RISICARE_ERROR_TEXT=true` is in the environment and the code sets only `trace_content=False`. Keep user data out of tool names and error messages.
-- The SDK does no PII redaction (`mask=` / `mask` is an optional callback). The server does.
+- Sent also with content off: the names of the tool calls (the first 5 with no span-limit header), the tool count and the finish or stop reason (also of a stream; no option turns them off), the request parameters, the prompt keys (`risicare.prompt.*`) and a score comment: KNOWN-ISSUE (risicare-sdk #68). With content off, a stack keeps its frame lines and loses the source lines, and the eval runner sends `Type: <risicare:content-omitted>` for an error. Error text that still leaves the process: a line with the exact shape of a stack frame; the attributes `error`, `error.details` and `exception`: KNOWN-ISSUE (risicare-sdk #206); an attribute that the code sets under another key; and all of it when `RISICARE_ERROR_TEXT=true` is in the environment and the code sets only `trace_content=False`. Keep user data out of tool names and error messages.
+- The SDK redacts by NAME only, best effort: a value under a secret name (`api_key`, `password`, `secret`, `authorization`, `cookie`, `access_token`, `private_key`; `token` and `auth` only as the whole name) is `<redacted>`, and so are the user and password of a URL. A secret under another name, inside a longer text, or in a plain string return value is sent. JavaScript writes a class instance as `<unserializable TypeName>`. Python sends a dataclass, an attrs class, a `NamedTuple`, a `SimpleNamespace` and a pydantic model field by field (a secret-named field is `<redacted>`); only another object becomes `<unserializable TypeName>` (the SDK does not call its `str()`). For more, use the `mask=` / `mask` callback or turn capture off. The server does PII redaction.
 - At a first setup, tell the user that text is sent by default, and how to turn it off. Turn
   it off when the user asks. A Secret key can read stored text back through the MCP server.
 

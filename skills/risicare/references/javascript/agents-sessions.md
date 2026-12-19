@@ -16,7 +16,8 @@ description: "Read when the code has named agents or multi-turn conversations: a
    `session()` return a wrapper and run nothing until you call the wrapper. Python has
    decorators and context managers instead; do not carry that habit across.
 2. To trace one agent as a span, wrap its function once at module scope with
-   `agent({ name, role }, fn)` and call the wrapper. It opens an agent span `agent:<name>`.
+   `agent({ name, role }, fn)` and call the wrapper. It opens an agent span `agent:<name>`. With content capture on,
+   the span records the arguments as the user message (`gen_ai.input.messages`) and the return value (`gen_ai.output.messages`).
    Always pass `name`. Without it, the agent takes the function's name, and an anonymous
    function gives `agent:agent`, one shared identity.
 3. To set agent identity without a span, use `withAgent({ agentId, name, role }, fn)`. Always
@@ -35,7 +36,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { agent, withAgent, withSession, getTracer } from 'risicare';
 const plan = agent({ name: 'planner', role: 'planner' }, async (task: string) => runPlanner(task));
@@ -61,7 +62,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | A user id known inside the trace, with no session | `setUser(userId)` | Writes `user.id` on the spans of the current trace. `setSession(id)` does the same for `session.id`; `withSession` wins over both |
 | A release or build version | `setRelease('2.4.1')` inside the trace, or `init({ serviceVersion })` for every span | The Releases page groups traces by it |
 | Labels to filter by | `addTags(['beta', 'eu'])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
-| Work that an `AbortSignal` can stop | Nothing | An error named `AbortError` (for example from `fetch` with a signal) that ends `agent()`, a phase wrapper, `session()` or `withSession()` is not an error: no error status, no `error.code`; the span and the `session.end` marker get `risicare.cancelled`, `risicare.cancel_type` = `AbortError` and `risicare.lifecycle.status` = `cancelled`. The `openai` and Anthropic clients throw `APIUserAbortError` on an abort: that is a failed run (`TOOL.EXECUTION.TIMEOUT`). A plain `startSpan` span and a provider span stay failed on an abort, except the `abort()` of an `openai` stream helper (a cancel) |
+| Work that an `AbortSignal` can stop | Nothing | A cancel is not an error, on every span (`agent()`, a phase wrapper, `withSession()`, `startSpan`, a provider call): an abort with no reason or an `AbortError` reason, also the `APIUserAbortError` of the `openai` and Anthropic clients. The span gets `risicare.cancelled` and `risicare.cancel_type`, and no error status, no `exceptions[]` record, no `error.code`; the `session.end` marker gets `risicare.lifecycle.status` = `cancelled`. A timeout (`AbortSignal.timeout()`) or a failure reason (`abort(new Error('guardrail tripped'))`) IS an error, with `error.code` (`TOOL.EXECUTION.TIMEOUT` for a timeout). On the `openai` and Anthropic clients a failure reason is lost: the span says `Request was aborted.` and reads `TOOL.EXECUTION.TIMEOUT`. `reportError()` of a cancel keeps the error status. The plain `abort()` of Cohere `chat()`, Mistral `chat.complete()`, `@google/generative-ai` and an Ollama stream reads as an error |
 | `role` values | `orchestrator`, `worker`, `supervisor`, `specialist`, `router`, `aggregator`, `broadcaster`, `critic`, `planner`, `executor`, `retriever`, `validator`, `reviewer`, `custom` | `AgentRole` members; `coordinator` is not one |
 
 ## Common mistakes
@@ -73,7 +74,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 | `withAgent` with no `name` | All such agents have the name `agent` | Always pass `name` |
 | `agent(...)` called per request | A new agent id per request | Wrap once at module scope |
 | `agentRole` in the options | Ignored; the option is `role` | Use `role` |
-| Expecting `metadata`, `version`, `turnNumber` or `parentSessionId` on spans | Stored in context only | Do not rely on them in the dashboard |
+| Expecting the `metadata`, `version`, `turnNumber` or `parentSessionId` of a session on spans | Stored in context only | Do not rely on them in the dashboard. For a label on every span: `init({ metadata: { team: 'search' } })` gives `metadata.team` |
 | `setUser`, `setSession`, `setRelease` or `addTags` outside a span | It sets nothing, returns `false` and writes one WARNING (with tracing off: no WARNING) | Call it inside the span |
 
 ## Verification

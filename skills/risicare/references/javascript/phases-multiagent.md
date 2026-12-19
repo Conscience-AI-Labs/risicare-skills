@@ -14,7 +14,8 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 1. Map the agent loop to phases. Reasoning and planning → think. Choosing an option or a tool
    → decide. Running a tool or an action → act. Reading a result → observe.
 2. Wrap each step function with its phase wrapper: `traceThink`, `traceDecide`, `traceAct` or
-   `traceObserve`. Each returns a wrapper; each call of the wrapper is one span.
+   `traceObserve`. Each returns a wrapper; each call of the wrapper is one span. With content capture on, the span records the
+   arguments (one: its value; two or more: a JSON array) and the return value.
 3. To set a phase without a span, run the block in `withPhase(SemanticPhase.X, fn)`. It runs
    now.
 4. For agent-to-agent traffic, wrap the function that sends or hands off: `traceMessage`,
@@ -23,7 +24,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 
 ## Code
 
-<!-- checked against risicare 0.19.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { traceThink, traceAct, traceDelegate, withPhase, SemanticPhase } from 'risicare';
 
@@ -57,13 +58,14 @@ agent's `agentId`.
 | One agent sends a message to another | `traceMessage({ to: agentId, type }, fn)` | Span `message:<type>→<to>`; `type` defaults to `MessageType.REQUEST` |
 | One agent hands a task to another | `traceDelegate({ to: agentId }, fn)` | Span `delegate→<to>` |
 | One agent runs a group of agents | `traceCoordinate({ participants: ['a', 'b'] }, fn)` | Span `coordinate:[a,b]` |
+| A step whose arguments or result must not be stored | `traceAct('name', fn, { captureInput: false })` (the last argument of the four phase wrappers); `traceMessage({ to, captureOutput: false }, fn)` | The SDK does not read that value at all |
 
 ## Common mistakes
 
 | Mistake | Symptom | Fix |
 |---|---|---|
 | `await traceThink('x', fn)` with no trailing call | `fn` never runs; no span | `await traceThink('x', fn)()`, or keep the wrapper and call it |
-| `traceDelegate('writer', fn)` (also `traceMessage`, `traceCoordinate`) | No error; a span `delegate→undefined` (`message:request→undefined`); `traceCoordinate` throws `TypeError` | Pass an options object: `traceDelegate({ to: 'writer' }, fn)` |
+| `traceDelegate('writer', fn)` (also `traceMessage`, `traceCoordinate`) when the target matters | A span named `writer` with no target agent, no participants | Pass an options object: `traceDelegate({ to: 'writer' }, fn)` |
 | Phase wrappers on every small helper | Noise in the trace | Wrap only the agent loop's steps |
 
 ## Verification

@@ -3,7 +3,7 @@
 One skill that teaches a coding agent to add, extend, debug and explain
 [Risicare](https://risicare.ai) tracing in a Python or JavaScript project, and to prove that a trace arrived.
 
-It supports one SDK version, the newest release: `risicare` 0.16.1 on PyPI and `risicare` 0.19.1 on npm. For an older install it gives the upgrade steps.
+It supports one SDK version, the newest release: `risicare` 0.18.0 on PyPI and `risicare` 0.21.0 on npm. For an older install it gives the upgrade steps.
 
 ## Install
 

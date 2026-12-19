@@ -3,6 +3,32 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.0
+
+Moves the skill to the SDK release `risicare` 0.18.0 (PyPI, with `risicare-core` 0.1.11) and `risicare` 0.21.0 (npm).
+One SDK version is supported: the newest. The skill version 0.6.0 was not released; its changes are in this release.
+
+- Long prompt and answer text goes whole when the gateway sends its span limit; else the SDK cuts it as before. A cut
+  text ends with `... [truncated]`, and the span attribute `risicare.content.cut` names each cut key.
+- A batch that the gateway refuses for its size is split down to single spans, so one large span costs only itself.
+- New error codes for some faults: an HTTP 5xx reads `TOOL.EXECUTION.CRASHED`, a stream cut on the network reads
+  `TOOL.EXECUTION.DEPENDENCY_FAILED`. The error taxonomy reference has all the rules.
+- JavaScript: `npx risicare doctor` checks the setup, as the Python command does.
+- To prove a fix of a failed trace when the case has no expected answer, the gate can judge the rule "no failed step".
+- MCP: how to see the trial traces of a run, and how to know that a long trace came back incomplete.
+
+- Content: the decorators and wrappers now record the arguments and the return value of the function, with content
+  capture on (the default). The skill tells the user so at setup, names the switch for one function
+  (`capture_input` / `captureInput`), and says that redaction is by name only.
+- JavaScript: every provider patch, the LangChain handler and the Vercel AI patch send prompt and reply text.
+- JavaScript: a cancel is not an error on any span, and a timeout is an error. A stopped LangGraph run is a cancel.
+  A LangGraph `interrupt()` is not an error (both SDKs).
+- The eval gate with no criterion exits 101 (no verdict). The skill shows how to prove a fix: save the failed trace
+  as a case, fix the code, run the dataset and the gate.
+- JavaScript: a crash sends the queue first by default (`flushOnCrash`), with its limits.
+- A model stream that never finished reads "Stream not finished" in the dashboard.
+- Python 3.10 or later (the SDK's CI also runs 3.13 and 3.14); Node 18 or later (the SDK's CI tests Node 22, 24 and 26).
+
 ## 0.5.1
 
 Moves the skill to the SDK patch release `risicare` 0.16.1 (PyPI) and `risicare` 0.19.1 (npm). One SDK version is

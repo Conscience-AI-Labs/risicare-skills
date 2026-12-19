@@ -34,7 +34,7 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 ## Code
 
-<!-- checked against risicare 0.16.0 -->
+<!-- checked against risicare 0.18.0 -->
 ```python
 with risicare.trace(name="answer-question"):
     answer = run_agent(question)

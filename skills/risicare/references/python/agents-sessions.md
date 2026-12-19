@@ -15,7 +15,8 @@ description: "Read when the code has named agents or multi-turn conversations: a
 1. Find the function that runs one agent. Decorate it with `@risicare.agent(name=..., role=...)`.
    This opens an agent span `agent:{name}`. Use an `AgentRole` value for `role`: `orchestrator`,
    `worker`, `supervisor`, `specialist`, `router`, `aggregator`, `broadcaster`, `critic`,
-   `planner`, `executor`, `retriever` or `validator`. The SDK does not check the value.
+   `planner`, `executor`, `retriever` or `validator`. The SDK does not check the value. With content capture on, the
+   span records the arguments as the user message (`gen_ai.input.messages`) and the return value (`gen_ai.output.messages`).
 2. If the agent id must come from the code, use `with risicare.agent_context(agent_id, ...)`.
    It sets context only and creates no span.
 3. Find the entry point of one conversation turn. Decorate it with `@risicare.session(...)` or
@@ -31,7 +32,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against the code of risicare 0.16.1 (SDK main 8db8df0) -->
+<!-- checked against risicare 0.18.0 -->
 ```python
 @risicare.agent(name="planner", role="planner")
 def plan(task): ...
@@ -60,6 +61,7 @@ Async code: use `async with risicare.async_session_context(...)` and
 | No id at all, but turns must group | `@risicare.session(auto_generate=True)` | Makes a UUID per call |
 | A user id known inside the trace, with no session | `risicare.set_user(user_id)` | Writes `user.id` on the spans of the current trace. `set_session(id)` does the same for `session.id`; a session context wins over both |
 | A release or build version | `risicare.set_release("2.4.1")` inside the trace, or `init(service_version=...)` for every span | The Releases page groups traces by it |
+| A label on every span of the process | `risicare.init(metadata={"team": "search"})` | Each span has `metadata.team` (also provider, framework and `session.end` spans); a value that is not text, a number or a boolean is JSON text |
 | Labels to filter by | `risicare.add_tags(["beta", "eu"])` inside the trace | Writes `tag.tags`. Keep to 50 tags of 200 characters at most: the SDK names this limit and does not enforce it |
 | A generator (a `StreamingResponse`) that the client can stop reading, or work that can be cancelled | Nothing | A close (`GeneratorExit`) or a cancel (`CancelledError`, `KeyboardInterrupt`, `SystemExit`) of a decorated function or a `with risicare.trace` block is not an error: no error status, no `error.code`; the span gets `risicare.cancelled`, `risicare.cancel_type` and `risicare.lifecycle.status` = `cancelled`. An exception raised while the close or cancel is handled is an error |
 
