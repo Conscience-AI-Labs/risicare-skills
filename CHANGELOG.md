@@ -3,6 +3,20 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.1
+
+A text release for the same SDK versions (`risicare` 0.18.0 on PyPI, `risicare` 0.21.0 on npm).
+
+- The skill shows a `.env` file with two commands only. One lists the names; for a line inside a multi-line value,
+  the text before its first `=` can also show when that text is 1 to 40 capitals, digits or `_` (for example the end
+  of a PEM key). The other checks the key and prints its
+  length, never its value. For a value in `.env`, the agent asks you. This release fixes a claim that 0.7.0 published:
+  the 0.7.0 names list could print part of a multi-line value.
+- A float token count gets HTTP 400 only from a client that does not use the SDK. Both SDKs convert or leave out such a
+  value before they send, so Cohere spans sent through the SDK are accepted.
+- MCP: the notes after an answer, the trial traces of an evaluation run, the new error sentences, and the limits of
+  some reads.
+
 ## 0.7.0
 
 Moves the skill to the SDK release `risicare` 0.18.0 (PyPI, with `risicare-core` 0.1.11) and `risicare` 0.21.0 (npm).

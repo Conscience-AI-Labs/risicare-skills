@@ -33,7 +33,7 @@ scheduled; then spans sent there fail, with an export WARNING. Do not send new c
 
 - The gateway reads only `Authorization: Bearer <key>`; the SDK sends it on every call. A
   request with only `X-API-Key` gets 401.
-- The key is opaque. Do not check a prefix, a length or a format. Do not print or log it.
+- The key is opaque. Do not judge the key by its prefix, length or format. Do not print or log it.
 
 ## The ingest answer
 

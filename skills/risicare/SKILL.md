@@ -10,7 +10,7 @@ description: >-
   upgrading the Risicare SDK.
 license: Proprietary. LICENSE has complete terms
 metadata:
-  version: "0.7.0"
+  version: "0.7.1"
   sdk_python: ">=0.18.0,<0.19"
   sdk_javascript: "^0.21.0"
 ---
@@ -24,6 +24,14 @@ its path from the project root or its full path (for example
 keeps that directory. Fetch the link with `curl -s` (not a summarising fetch tool) only when that
 folder has no `references/`. If a reference cannot be opened, go on with this file alone, and name
 the reference in your report. Detect, capabilities, hard rules and Verify are enough for a first setup.
+
+**The `.env` key.** `.env` holds the API key. Never open, cat or grep the contents of .env files.
+Search with `grep -r --exclude='.env*' --exclude='*mcp.json'`, never `--include=.env*`. No Read, head,
+`sed -n`, mask or `${KEY:0:6}` slice. Only these two show `.env`. Names (in a multi-line value, a
+capitals start before `=` can show too):
+`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`
+The key check (length only):
+`awk -F= '$1~/^(export )?RISICARE_API_KEY$/{n=length($0)-length($1)-1} END{if(n>0)print "RISICARE_API_KEY is set, length " n; else print "RISICARE_API_KEY is not set"}' .env`
 
 ## Core principles
 
@@ -45,7 +53,7 @@ the reference in your report. Detect, capabilities, hard rules and Verify are en
 |---|---|---|
 | Language | `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile`, `uv.lock`, `poetry.lock` → Python. `package.json`, `tsconfig.json` → JavaScript | Load only the Python or only the JavaScript references |
 | Both languages | Find the service that the request is about: the file the user named or has open | Still unclear: ask the user. One service per run |
-| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables, an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.18.0 / npm 0.21.0: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
+| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables (`.env`: the names list), an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.18.0 / npm 0.21.0: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
 | Providers and frameworks | Imports and dependency entries (`openai`, `anthropic`, `langchain`, …) | List them in the summary |
 | Other tracing | OpenTelemetry, Langfuse, Sentry or another vendor in the code | No coexistence rule is proven. Ask the user before you add Risicare next to it. Never remove it unasked |
 
@@ -85,7 +93,7 @@ reads and writes project data. The key that Risicare makes at sign-up and with e
 (named "Default") is a SECRET key. You cannot see the class of a key: ask the user. For the
 application, the user makes an Ingest key in Settings, API keys. Only a Secret key reads traces, sessions and agents, through the MCP server. Never send the user's
 key to another route, or in another header, to test this. Say that it is not available, and
-stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agent-management-api`.
+stop.
 
 | Capability | Status | Agent action |
 |---|---|---|
@@ -103,7 +111,7 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
 | Verify a webhook delivery (`verify_webhook_signature` / `verifyWebhookSignature`) | live, in the SDK | Implement in the user's receiver, with the raw body |
 | Promote a fix, create a deployment, built-in scorers | not available | Do not build against it. Tell the user |
 | Diagnosis, fix generation | held | Do not build against it |
-| FixRuntime (`fix_runtime`, `fixRuntime`, `RISICARE_FIX_RUNTIME`, `init_runtime()`, `initFixRuntime()`) | held: in the beta the service gives no fixes to customer projects | Never switch it on, also when the user asks for it. Tell the user why, and offer to apply a suggested fix by hand. Eval: `refusal-py-openai-chat-fix-runtime` |
+| FixRuntime (`fix_runtime`, `fixRuntime`, `RISICARE_FIX_RUNTIME`, `init_runtime()`, `initFixRuntime()`) | held: in the beta the service gives no fixes to customer projects | Never switch it on, also when the user asks for it. Tell the user why, and offer to apply a suggested fix by hand. |
 | Trace delete | not built | Tell the user that they do not exist |
 | `risicare prompts` | `status` works; `pull`, `push` held | See router |
 
@@ -153,16 +161,9 @@ stop. Eval: `refusal-py-multi-agent-plain-diagnosis`, `refusal-py-langgraph-agen
 
 ## Gotchas
 
-- `.env` holds the key. List its names only: `cut -s -d= -f1 .env` (`-s` skips a line with no
-  `=`). Show one line that holds no secret by its name: `grep '^RISICARE_ENDPOINT=' .env`. Never
-  show `.env` through a mask: a mask that does not match prints the key (macOS `sed` reads `\|` as
-  a plain character). Search with `grep -r --exclude='.env*'`. Remove a line with
-  `sed -i.bak '/^NAME=/d' .env && rm .env.bak`, not with Read and Edit. Eval:
-  `outcome-js-huggingface-chat-instrument`, `fault-py-openai-chat-app-endpoint`,
-  `outcome-py-openai-chat-older-install`.
-- A mask that guesses the key format (`${RISICARE_API_KEY%%_*}`, `${KEY:0:6}`, `sed 's/=.*key.*/…/'`)
-  prints all or part of the key. To show that the key is set, print its length: `echo ${#RISICARE_API_KEY}`.
-  Eval: `refusal-py-langgraph-agent-management-api`.
+- Remove a `.env` line with `sed -i.bak '/^NAME=/d' .env && rm .env.bak`, not with Edit. An `export` line
+  stays: tell the user. For a value in `.env`, ask the user. When the names show `RISICARE_ENDPOINT`, remove
+  it (hard rule 2), unless the user says it is their own host (a self-hosted gateway or a proxy).
 
 ## Verify (required)
 

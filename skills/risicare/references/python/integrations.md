@@ -43,7 +43,7 @@ state = risicare.get_instrumented_modules()["anthropic"]["state"]   # "instrumen
 | Google Gen AI (`google.genai`, package `google-genai`) | unverified | `models.generate_content` and `generate_content_stream`, sync and async, also chats; the Gemini API and Vertex AI. One LLM span per model request: an automatic function calling loop gives one span per turn. A release without the private methods: one span per call, state `partially_instrumented` with a WARNING. google-genai 2.30.0 and later: a resumed stream gives an error span, but the call succeeds |
 | Vertex AI (`vertexai`) | unverified | The patch lands; no call was made against it |
 | Groq (`groq`), Cerebras (`cerebras`), Together (`together`) | verified | Chat completions, also `with ... create(stream=True) as s:` |
-| Cohere (`cohere`) | known defect | v1 `Client` only; `ClientV2` gives no span. With `cohere` 7.x, a v1 span holds float token counts, and the gateway refuses that whole batch (HTTP 400) |
+| Cohere (`cohere`) | known defect | v1 `Client` only; `ClientV2` gives no span. `cohere` 7.x gives float token counts: before it sends, the SDK writes a whole float as an integer and leaves out a float that is not whole, so the gateway does not refuse the span for them |
 | Ollama (`ollama`) | verified | Module functions, `Client` and `AsyncClient`. A token count that Ollama does not return is not sent |
 | Hugging Face (`huggingface_hub`) | verified | `InferenceClient` `chat_completion` (also `stream=True`) and `text_generation` |
 | Bedrock (`botocore`) | verified, except streams | bedrock-runtime `Converse` and `InvokeModel`. `InvokeModel` spans have no token counts: KNOWN-ISSUE (risicare-sdk #76). `ConverseStream` and `InvokeModelWithResponseStream` are unverified |

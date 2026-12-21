@@ -21,8 +21,8 @@ description: "Read when adding Risicare to a service for the first time: install
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
-   `node -e "console.log(process.env.RISICARE_API_KEY ? 'set' : 'missing')"`.
-4. Set no endpoint. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` if it is present.
+   `node -e "console.log(process.env.RISICARE_API_KEY ? 'set' : 'missing')"`. For a key in `.env`, use only the `awk` key check of SKILL.md; never grep or cat `.env`.
+4. Set no endpoint. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` if it is present. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
 5. In the entry point, call `init()` once, before any other Risicare call. It is synchronous,
    returns nothing and reads the key from the environment.
 6. Nothing is traced automatically. Wrap each LLM client with its `patchX` function and use the
@@ -86,7 +86,7 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 | `flush()` without `await` before a serverless return, or `flush()` / `shutdown()` without `await` before `process.exit()` | The last spans are lost | `await` it |
 | `await shutdown()` in a serverless handler | Only the first invocation of a warm process is traced. Each later span is `after_shutdown`, with one WARNING (`a span started after shutdown()`), and `flush()` is `false` | `await flush()` at the end of each invocation. `shutdown()` only where the process ends |
 | A short `flush(timeoutMs)` to end the process fast | `false`, and a stalled export keeps Node alive | `await shutdown(timeoutMs)` |
-| A boolean `RISICARE_*` switch with a value other than `true 1 yes on false 0 no off` | One stderr WARNING. An unknown `RISICARE_TRACING` is off; an empty `RISICARE_TRACE_CONTENT` or `RISICARE_TRACE_STREAM_HELPERS` is off, with one WARNING | Use those words (trimmed, any case). Leave `RISICARE_TRACING` unset |
+| A boolean `RISICARE_*` switch with a value other than `true 1 yes on false 0 no off` | One stderr WARNING. An unknown `RISICARE_TRACING` is off; an empty `RISICARE_TRACE_CONTENT` or `RISICARE_TRACE_STREAM_HELPERS` is off, with one WARNING | Use those words (trimmed, any case). Leave `RISICARE_TRACING` unset. In `.env`: names only; for a value in `.env`, ask the user. |
 | A second `init()` with other options | The first call wins. A `console.warn` only when `apiKey`, `endpoint`, `environment`, `serviceName`, `serviceVersion`, `sampleRate`, `traceContent`, `errorText`, `flushOnCrash` or `traceStreamHelpers` differ; other options are ignored silently | Keep one `init()` at process start |
 | `exporters: [...]` passed to `init()` | Ignored without a message | Remove it |
 

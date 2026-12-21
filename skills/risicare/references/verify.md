@@ -10,7 +10,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
 ## Steps
 
 1. Check that `RISICARE_API_KEY` is in the process environment, without printing it. The SDK
-   does not load `.env`. No key: stop, and tell the user to create one in the dashboard. With no
+   does not load `.env`. For a key in `.env`, use only the `awk` key check of SKILL.md; never grep or cat `.env`. No key: stop, and tell the user to create one in the dashboard. With no
    key the SDK sends nothing: `is_enabled()` and `flush()` are false, and `init()` logs one WARNING.
 2. Turn debug off (`debug=True`, `debug: true`, `RISICARE_DEBUG`). It falsifies the result.
 3. Set EXPECTED. Count one span per trace or `startSpan`, traced LLM call and agent span

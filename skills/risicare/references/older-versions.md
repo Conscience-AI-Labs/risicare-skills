@@ -84,7 +84,7 @@ Say these in your own words before you change code. They are the user's decision
    `npm install 'risicare@^0.21.0'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
-3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host.
+3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
    Set no other host in its place. A proxy host of the user's own stays; it must serve `/v1/...`
    without `/api`, or the code passes `api_endpoint=` / `apiEndpoint`.
 4. Remove any `/api/v1/...` URL that the code builds by hand, and any FixRuntime setting.
