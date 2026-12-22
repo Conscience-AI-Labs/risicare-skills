@@ -36,7 +36,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.22.1 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { agent, withAgent, withSession, getTracer } from 'risicare';
 const plan = agent({ name: 'planner', role: 'planner' }, async (task: string) => runPlanner(task));
@@ -57,6 +57,7 @@ The code is TypeScript. For plain JavaScript (`.js`, `.mjs`), remove the type an
 |---|---|---|
 | A function that runs one agent | `const run = agent({ name, role }, fn)` at module scope, then `run(...)` | One agent span per call; the id is fixed when you wrap |
 | An agent id from config or a database | `withAgent({ agentId, name, role }, fn)` | Context only, no span. Without `agentId` each call gets a new id `<name>-<16 hex>` |
+| A step that is not an agent and should be one span | `const step = trace(fn, { name })` at module scope (0.22.x; read, not run), or `trace('name', (span) => ...)` to run it now | One generic span, the twin of Python `@trace`; the name is the option, else the function name |
 | A conversation or chat id in a handler | `withSession({ sessionId, userId }, fn)` | Runs now; emits one `session.end` marker per call |
 | A handler that receives the id as an argument | `session((id: string) => ({ sessionId: id }), fn)` | The resolver derives the options from the call arguments |
 | A user id known inside the trace, with no session | `setUser(userId)` | Writes `user.id` on the spans of the current trace. `setSession(id)` does the same for `session.id`; `withSession` wins over both |

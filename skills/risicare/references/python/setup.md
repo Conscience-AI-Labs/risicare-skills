@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.18.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.19.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.18.0,<0.19` and `risicare-core>=0.1.11` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.18.0,<0.19' 'risicare-core>=0.1.11'`. Do not pin
+2. Add `risicare>=0.19.0,<0.20` and `risicare-core>=0.1.12` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.19.0,<0.20' 'risicare-core>=0.1.12'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -42,7 +42,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Code
 
-<!-- checked against risicare 0.18.0 -->
+<!-- checked against risicare 0.19.0 -->
 ```python
 import openai
 import risicare

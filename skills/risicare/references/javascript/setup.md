@@ -6,8 +6,8 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Prerequisites
 
-- Node 18 or later (the package's `engines`). The SDK's CI tests Node 22, 24 and 26; Node 18 and 20 are not tested: KNOWN-ISSUE (risicare-sdk #60).
-  The SDK is for the Node runtime only; no edge build exists.
+- Node.js 22.15.0 or later (the package's `engines`; `node --version`). On an older Node.js: Stop. Tell the user to upgrade Node.js
+  first: `risicare` 0.21.x, the last version for it, is not supported. The SDK is for the Node runtime only; no edge build exists.
 - The user has a project API key from the Risicare dashboard. Sign-up is by invitation only.
 - You output the detection summary.
 
@@ -15,9 +15,9 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version with `npm ls risicare --depth=0` (exit 1 and `(empty)` means "not
    installed") or from the lockfile. Not `require('risicare/package.json')`: a release older than
-   0.19.1 does not export it. If the version is older than 0.21.0: Stop. Return to the SKILL.md router.
-2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.21.0'`
-   (npm writes `^0.21.0`).
+   0.19.1 does not export it. If the version is older than 0.22.1: Stop. Return to the SKILL.md router.
+2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.22.1'`
+   (npm writes `^0.22.1`).
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
@@ -25,11 +25,10 @@ description: "Read when adding Risicare to a service for the first time: install
 4. Set no endpoint. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` if it is present. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
 5. In the entry point, call `init()` once, before any other Risicare call. It is synchronous,
    returns nothing and reads the key from the environment.
-6. Nothing is traced automatically. Wrap each LLM client with its `patchX` function and use the
-   returned object. OpenAI is below. For other clients: Stop. Return to the SKILL.md router.
-7. Group each unit of work in a span, with a guard that always runs the work (code below).
-   Never write `getTracer()?.startSpan(...)`: before `init()` it skips the callback, and so
-   the user's own work. An LLM call outside a span is its own trace.
+6. Wrap each LLM client with its `patchX` function and use the returned object. OpenAI is below. For other clients: Stop.
+   Return to the SKILL.md router. `init()` also traces most provider clients, but not in a bundle or on every Node.js: keep the patch.
+7. Group each unit of work in a span (code below). `getTracer()` gives a tracer at any time; before `init()` it runs the
+   callback with a span that does nothing, and writes one WARNING. An LLM call outside a span is its own trace.
 8. In a short-lived process, `await flush()` before exit. It waits at most 5000 ms by default
    (`flush(timeoutMs)`). It only waits: it never stops a request that is already sent.
 9. Tell the user that the provider patches send prompt and completion text by default (`patchOpenAI` and `patchAnthropic` also the tool
@@ -44,7 +43,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Code
 
-<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.22.1 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import OpenAI from 'openai';
 import { init, flush, getTracer } from 'risicare';
@@ -52,7 +51,7 @@ import { patchOpenAI } from 'risicare/openai';
 init(); // reads RISICARE_API_KEY; set nothing else
 const openai = patchOpenAI(new OpenAI()); // use the returned proxy
 const run = () => openai.chat.completions.create({ model: 'gpt-4o', messages: [{ role: 'user', content: 'Hi' }] });
-const tracer = getTracer(); // undefined before init()
+const tracer = getTracer(); // a tracer at any time; before init() it does nothing
 const reply = tracer ? await tracer.startSpan({ name: 'first-call' }, run) : await run();
 await flush(); // short-lived process: deliver before exit
 ```
@@ -73,7 +72,7 @@ a `withSession`, `withAgent` or `withPhase` callback: the next span does not use
 | Its own `SIGTERM` or `SIGINT` listener (a graceful `server.close()`) | Keep it, before or after `init()`. In it, `await flush()` before any `process.exit()` | The SDK does not shut down at the signal: it flushes at once and every 250 ms while the server stops, drains at `beforeExit`, and shuts down at `shutdownTimeoutS` after the signal if the process still runs. `isEnabled()` is `true` in the listener. A listener that calls `process.exit()` at once leaves the queue unsent; one WARNING at exit names the spans that were queued or in an export |
 | Next.js, Cloudflare Workers, Vercel Edge, Deno Deploy | Ask the user; Node runtime only | No test or doc covers these runtimes |
 | A request handler or an agent loop | The guarded span from the code above around the unit of work | Groups its LLM calls into one trace |
-| Named agents, sessions, phases | Stop. Return to the SKILL.md router | Tiers 2 to 5. JavaScript has no tier 0 |
+| Named agents, sessions, phases | Stop. Return to the SKILL.md router | Tiers 2 to 5 |
 
 ## Common mistakes
 

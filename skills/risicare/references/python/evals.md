@@ -6,7 +6,7 @@ description: "Read when the user wants to run a dataset through the code with ch
 
 ## Prerequisites
 
-- `risicare` 0.18.0 or later (0.18.x). A SECRET key in `RISICARE_API_KEY`: an Ingest key gets a 403 that names the scope. The user makes the key in the dashboard and keeps it in the CI secret store.
+- `risicare` 0.19.0 or later (0.19.x). A SECRET key in `RISICARE_API_KEY`: an Ingest key gets a 403 that names the scope. The user makes the key in the dashboard and keeps it in the CI secret store.
 - A dataset exists in the project. The user makes it in the dashboard (Datasets, Save as a case on a trace, or Import cases with a `.csv` or `.jsonl` file). The SDK has no function and no command that makes a dataset or adds a case. The dashboard exports cases as a `.jsonl` file, one case on each line.
 - Tracing is on, with no `sample_rate` below 1.0. Each trial is one trace, with one more span for each check (`risicare.eval.check`). The helper runs the user's function and checks in the user's process. It runs no model and no judge of its own. With content capture off, a trial error and the comment of a failed check are `Type: <risicare:content-omitted>`. A 429 of the api is retried after its `Retry-After` (one wait of at most 60 s, at most 5 retries, 120 s in all); a longer wait fails the call at once, and the error says why.
 
@@ -24,7 +24,7 @@ description: "Read when the user wants to run a dataset through the code with ch
 
 ## Code
 
-<!-- checked against risicare 0.18.0: run against a loopback sink with a Secret key; the `--baseline` line is not run (no loopback server serves it) -->
+<!-- checked against risicare 0.19.0: run against a loopback sink with a Secret key; the `--baseline` line is not run (no loopback server serves it) -->
 ```python
 import risicare
 from risicare import evals

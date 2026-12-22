@@ -24,7 +24,7 @@ description: "Read when the code has think, decide and act steps (tier 4). Also 
 
 ## Code
 
-<!-- checked against risicare 0.18.0; `target=` form proven by probe, not by a test -->
+<!-- checked against risicare 0.19.0; `target=` form proven by probe, not by a test -->
 ```python
 @risicare.trace_think
 def analyse(task): ...
@@ -50,10 +50,10 @@ replaces the default: `@risicare.trace_decide("choose-tool")` gives `choose-tool
 |---|---|---|
 | A planning or reasoning step | `@risicare.trace_think` | Phase THINK |
 | A choice between tools, routes or answers | `@risicare.trace_decide` | Phase DECIDE |
-| A tool call or side effect | `@risicare.trace_act` | Phase ACT, kind `tool_call` |
+| A tool call or side effect | `@risicare.trace_act` | Phase ACT, kind `tool_call`, `tool.name` (the given name, else the function name): the span is in the Tools column and the `tool:` filter |
 | Code that reads a tool result | `@risicare.trace_observe` | Phase OBSERVE; decorator only |
 | A phase that must not create a span | `with risicare.phase_context(SemanticPhase.THINK):` | Context only; pass the enum, not a string |
-| One agent sends a message to another | `@risicare.trace_message(target=..., target_name=...)` | Kind `message`, phase COMMUNICATE |
+| One agent sends a message to another | `@risicare.trace_message(target=..., target_name=...)`; add `correlation_id=` and `reply_to=` when the code has them | Kind `message`, phase COMMUNICATE; `message.correlation_id`, `message.reply_to_message_id` |
 | One agent hands a task to another | `@risicare.trace_delegate(target=..., target_name=...)` | Kind `delegation`, phase COORDINATE |
 | One agent runs a group of agents | `@risicare.trace_coordinate` | Kind `coordination`, phase COORDINATE |
 | A step whose arguments or result must not be stored (a document, a secret under a plain name) | `capture_input=False` or `capture_output=False` on its decorator | The SDK does not read that value at all |

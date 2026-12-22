@@ -3,6 +3,20 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.2
+
+Moves the skill to `risicare` 0.19.0 (PyPI, with `risicare-core` 0.1.12) and `risicare` 0.22.1 (npm, Node.js 22.15 or
+later). npm 0.22.0 was never published; its changes are in 0.22.1, on npm since 2026-12-22.
+
+- Token counts: a span has a count only when the provider gave the exact final usage; an unknown count is absent,
+  never 0. More calls get spans and cost (Python: Cohere, Bedrock streams, Mistral streams and agents, Vertex AI chat
+  sessions; JavaScript: the provider clients under `init()`, Bedrock streams, OpenAI `parse()`, Anthropic beta
+  Messages).
+- JavaScript: one LLM span for each call with LangChain, LlamaIndex and Instructor; new multi-agent span names; the
+  `ai` and Instructor peer ranges. The upgrade steps are in `older-versions.md`.
+- MCP: `get_trace` gives compact rows and `get_spans` gives the detail of up to 20 spans; one answer is at most 40,000
+  bytes, and the notes in the answer give the counts and the next call; the time rule and the cost fields.
+
 ## 0.7.1
 
 A text release for the same SDK versions (`risicare` 0.18.0 on PyPI, `risicare` 0.21.0 on npm).

@@ -6,7 +6,7 @@ description: "Read when the user wants to pull a prompt from Risicare by name an
 
 ## Prerequisites
 
-- `risicare` 0.21.0 or later, with `RISICARE_API_KEY` set. The key needs the scope
+- `risicare` 0.22.1 or later, with `RISICARE_API_KEY` set. The key needs the scope
   `prompts:read`. An Ingest key and a Secret key have it.
 - The prompt exists on the Prompts page of the dashboard, and the label points to a version.
   The user makes it there. No API key can create a prompt, save a version or move a label while the CI class is held.
@@ -31,7 +31,7 @@ description: "Read when the user wants to pull a prompt from Risicare by name an
 
 ## Code
 
-<!-- checked against risicare 0.21.0 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.22.1 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import OpenAI from 'openai';
 import { init, flush, getTracer, getPrompt, PromptContent } from 'risicare';

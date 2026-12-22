@@ -18,17 +18,19 @@ higher tier only when the code shows the need, and say why in the detection summ
 
 ## Tier 0
 
-- Python only. JavaScript has no import-time init; it starts at tier 1.
-- Set `RISICARE_TRACING` to an on value and `RISICARE_API_KEY`. `import risicare` then starts
-  the SDK. A later `init(...)` with arguments replaces the import-time client; spans made
-  before it keep the defaults.
+- Set `RISICARE_TRACING` to an on value and `RISICARE_API_KEY`. Python: `import risicare` then starts
+  the SDK. JavaScript: start Node with `node --import risicare/auto` (ESM) or `node -r risicare/auto`
+  (CommonJS). JavaScript tier 0 needs Node.js 22.23+, 24.12+, 25.1+ or 26+: on 22.15 to 22.22, 23.x, 24.0 to
+  24.11 and 25.0 (one WARNING at start) it traces no library, so use tier 1 with `patchX`. A later `init(...)` with arguments replaces that client; spans made before it keep the
+  settings of the environment.
 - Its defaults are those of `init()`: `environment` is `development`, with no service name.
 - It gives no trace grouping: each LLM call is its own trace. Prefer tier 1 when you edit code.
 
 ## Tier 1
 
 - One `init()` at process start. In Python, provider packages are traced automatically, in
-  any import order; in JavaScript, each client is wrapped explicitly.
+  any import order. In JavaScript, `init()` traces most provider clients too, but wrap each client
+  with its `patchX` function: that also works in a bundle and on every supported Node.js.
 - Wrap each unit of work (a request, a job, an agent run) in a trace, so its LLM calls group
   into one trace. Without it, every LLM call is its own trace.
 - Flush before exit in short-lived processes. In a Python pool worker, flush at the end of

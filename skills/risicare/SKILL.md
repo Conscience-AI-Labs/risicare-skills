@@ -10,9 +10,9 @@ description: >-
   upgrading the Risicare SDK.
 license: Proprietary. LICENSE has complete terms
 metadata:
-  version: "0.7.1"
-  sdk_python: ">=0.18.0,<0.19"
-  sdk_javascript: "^0.21.0"
+  version: "0.7.2"
+  sdk_python: ">=0.19.0,<0.20"
+  sdk_javascript: "^0.22.1"
 ---
 
 # Risicare
@@ -53,7 +53,7 @@ The key check (length only):
 |---|---|---|
 | Language | `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile`, `uv.lock`, `poetry.lock` → Python. `package.json`, `tsconfig.json` → JavaScript | Load only the Python or only the JavaScript references |
 | Both languages | Find the service that the request is about: the file the user named or has open | Still unclear: ask the user. One service per run |
-| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables (`.env`: the names list), an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.18.0 / npm 0.21.0: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
+| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables (`.env`: the names list), an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.19.0 / npm 0.22.1: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
 | Providers and frameworks | Imports and dependency entries (`openai`, `anthropic`, `langchain`, …) | List them in the summary |
 | Other tracing | OpenTelemetry, Langfuse, Sentry or another vendor in the code | No coexistence rule is proven. Ask the user before you add Risicare next to it. Never remove it unasked |
 
@@ -81,7 +81,7 @@ you propose.
 | [`references/concepts/dashboard.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/concepts/dashboard.md) | Read when the user asks where to find something in the Risicare dashboard, or what a dashboard page is for. Also read to verify a webhook delivery in the user's receiver. |
 | [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md) | Read after every change, to prove that spans arrive (required). |
 | [`references/troubleshooting.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/troubleshooting.md) | Read when traces do not appear, a `risicare` WARNING appears, or a call is not traced. |
-| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.18.0 or npm 0.21.0, or when the user asks to upgrade the SDK. |
+| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.19.0 or npm 0.22.1, or when the user asks to upgrade the SDK. |
 | [`references/error-taxonomy.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/error-taxonomy.md) | Read when the user asks what a Risicare error code means, or which code to expect for a failure; grep this file for the code or a keyword. |
 | [`references/skill-feedback.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/skill-feedback.md) | Read when the user says this skill gave wrong or missing guidance. |
 
@@ -105,7 +105,7 @@ stop.
 | Evaluation runs (`evals.run` / `runDataset`, the pytest plugin), the gate (`risicare eval gate`, the whole CLI) | live, with a Secret key. The dataset comes from the dashboard | Implement |
 | User, session, release and tags on a trace | live | Implement |
 | Cost in the dashboard | live, computed on the server from its price table; some model ids get an estimated price | Never present the dashboard cost as the price or the bill |
-| Read traces, sessions, agents, cost, runs, datasets, alert rules | the dashboard, or the MCP server (`app.risicare.ai/api/mcp`, read-only, 25 tools) when the user has added it. No direct HTTP read of traces, sessions or agents; write no HTTP call by hand for the rest | Use the MCP tools if they are present. If not, give the dashboard link, and the `claude mcp add` line from the keys reference |
+| Read traces, sessions, agents, cost, runs, datasets, alert rules | the dashboard, or the MCP server (`app.risicare.ai/api/mcp`, read-only) when the user has added it. No direct HTTP read of traces, sessions or agents; write no HTTP call by hand for the rest | Use the MCP tools if they are present. If not, give the dashboard link, and the `claude mcp add` line from the keys reference |
 | Projects, API keys, team, alerts, webhooks, dashboards, prompt edits, datasets | dashboard only | Tell the user to use the dashboard |
 | `app.risicare.ai/api/v1/*` ("Management API" in old docs) | 401 to an API key; browser session only | Do not build against it |
 | Verify a webhook delivery (`verify_webhook_signature` / `verifyWebhookSignature`) | live, in the SDK | Implement in the user's receiver, with the raw body |
@@ -142,7 +142,7 @@ stop.
    next `flush()` is false.
 7. **`RISICARE_TRACING` values** (both SDKs, trimmed, any case). On: `true`, `1`, `yes`, `on`.
    Off: `false`, `0`, `no`, `off`. Empty is unset. Any other value turns tracing off with one
-   WARNING. Leave it unset, except for Python tier 0.
+   WARNING. Leave it unset, except for tier 0.
 8. **The SDK reads the process environment only.** It does not load `.env`. For a `.env`
    file: Python `python-dotenv` before `risicare.init()`; JavaScript
    `node --env-file=.env`.
@@ -151,10 +151,8 @@ stop.
    in the task. In a process worker, `risicare.flush()` at the end of each task; with spawn,
    also `initializer=risicare.init`.
 10. **Instructor (JavaScript): patch the OpenAI client.** Pass `patchOpenAI(new OpenAI())` to
-    `Instructor({ client, mode })`. The OpenAI span holds the tokens and the response.
-    `patchInstructor` alone gives a span with no tokens and no response id. Add `patchInstructor`
-    only when the user asks for the extraction span. Pass it the client, never the factory. Then
-    each call has two LLM spans: tell the user.
+    `Instructor({ client, mode })`: one LLM span with the tokens for each call. `patchInstructor(client)`
+    adds an internal `instructor.create` span; pass it the client, never the factory.
 11. **Keys in files.** Never write a key into a file that can be committed, also not an MCP
     client file. A Secret key belongs in the CI secret store, not in the application: this
     includes the "Default" key of sign-up.
@@ -170,7 +168,7 @@ stop.
 Follow [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md). This summary is enough to run alone:
 
 1. Install with the project's package manager, and set no endpoint. Python:
-   `pip install 'risicare>=0.18.0,<0.19' 'risicare-core>=0.1.11'`. JavaScript: `npm install 'risicare@^0.21.0'`.
+   `pip install 'risicare>=0.19.0,<0.20' 'risicare-core>=0.1.12'`. JavaScript: `npm install 'risicare@^0.22.1'` (Node.js 22.15 or later).
 2. Check that `RISICARE_API_KEY` is set, without printing it. With no key, the SDK
    sends nothing: `is_enabled()` / `isEnabled()` is false, `flush()` is false, and `init()` logs
    one WARNING. Keep the key check: it tells the user what to do.

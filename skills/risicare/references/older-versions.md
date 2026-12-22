@@ -1,11 +1,11 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.18.0 or npm 0.21.0, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.19.0 or npm 0.22.1, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.18.0 and npm `risicare`
-0.21.0 today. This skill teaches only that version. An older install is not supported: upgrade it.
+One SDK version is supported: the newest release, PyPI `risicare` 0.19.0 and npm `risicare`
+0.22.1 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
 ## Read the installed version
@@ -68,20 +68,20 @@ Say these in your own words before you change code. They are the user's decision
   - From Python 0.17.0 and npm 0.20.0: the decorators and wrappers record the arguments and the return value (content on); a secret-named value and URL credentials are `<redacted>`; `risicare eval gate` with no criterion exits 101 (was 0); a LangGraph `interrupt()` is ok, not an error; a status message is cut at 500 code points; `init(metadata=...)` is on every span; `restore_trace_context()` does not adopt the session of a header; with content off a stack has no source line; a trial has one more span for each check (`risicare.eval.check`); tool-call arguments are compact JSON; a trace that lost spans has `risicare.trace.dropped_spans`; a stderr line follows the first accepted batch (`quiet` turns it off).
     JavaScript also: the crash send is on by default; the `exception` event is gone (read `exceptions[]`); a cancel on any span is not an error, a timeout is one; a LangGraph node span is `langchain.chain/<node>` and a stopped graph run is a cancel; a class instance in content is `<unserializable TypeName>`; `extractTraceContext()` gives both ids or neither. Filters, alert rules and scripts on the old values change.
   - From Python 0.18.0 and npm 0.21.0: eight faults get a new `error.code` (an HTTP 5xx other than 504: `TOOL.EXECUTION.CRASHED`; a gateway timeout: `TOOL.EXECUTION.TIMEOUT`; a stream cut on the network: `TOOL.EXECUTION.DEPENDENCY_FAILED`; a JSON parse failure gets a JSON code only when its text names the origin; all rules: `error-taxonomy.md`). Against an endpoint that sends the header `X-Risicare-Max-Span-Bytes`, long prompt and answer text goes whole. Text that the SDK cuts ends with `... [truncated]`, and `risicare.content.cut` names the key. A body above 65,536 bytes goes with gzip (`compress` is `auto`). Filters, alert rules and scripts on the old codes change.
-  - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or
-    on google-genai 0.x (`partially_instrumented`).
-  - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or
-    `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
+  - From Python 0.19.0 and npm 0.22.1 (npm 0.22.0 was never published): a span has a token count only when it is the exact final usage of the provider. A value that is not a count removes every count of that usage and its cost, and a count that the provider did not give is absent, never 0 (Python: a Pydantic AI run span has no tokens, so doubled totals go down). More calls get spans and cost (Python: Mistral streams and agents, each Cohere chat path, Vertex AI chat sessions, Bedrock streams; JavaScript: the provider clients under `init()` with no patch call, Bedrock streams, OpenAI `parse()` and `runTools()`, Anthropic beta Messages), so counts go up. Python: a setting that is not valid (the sample rate, a batch setting) gets one WARNING and the default; a WARNING names the error type, and the text is at DEBUG.
+    JavaScript also: Node.js 22.15.0 or later; the `ai` peer is `>=3.2.27`; the Instructor peer is `@instructor-ai/instructor` `>=1.0.0` (0.0.1 to 0.0.7 stop `npm install` with `ERESOLVE`: upgrade it, or ask the user about `--legacy-peer-deps`); one LLM call gives one LLM span with the LangChain and LlamaIndex handlers and `patchInstructor()` (`instructor.create` is `internal` over an `openai` client); `traceMessage` is `communicate:<fn>`, `traceDelegate` and `traceCoordinate` are `coordinate:<fn>`, and `message.to`, `delegate.to`, `message.type` and `coordinate.participants` are gone; LlamaIndex spans are `llamaindex.llm/<model>`; the provider of a Vercel AI span is the provider of the model, and of Claude on Vertex AI or Bedrock `vertexai` or `bedrock`; a Google model has no `models/` prefix; `getTracer()` is never `undefined`; `reportError()` inside a span makes a span for each call. 0.21.0 throws `Cannot read private member` on an untraced method or `withOptions()` of a patched client, and 0.21.x hangs on an `asResponse()` body of 120 KiB or more with openai 4.x or Cerebras 1.x. Filters, alert rules and scripts on the old values change.
+  - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or on google-genai 0.x (`partially_instrumented`).
+  - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.18.0, npm 0.21.0 and `risicare-core` 0.1.11 need no paid subscription: the
-  terms of service of the user's organization apply. Python 0.18.0 needs `risicare-core>=0.1.11`.
+  proprietary. Python 0.19.0, npm 0.22.1 and `risicare-core` 0.1.12 need no paid subscription: the
+  terms of service of the user's organization apply. Python 0.19.0 needs `risicare-core>=0.1.12`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.18.0,<0.19' 'risicare-core>=0.1.11'`. JavaScript:
-   `npm install 'risicare@^0.21.0'`. Use the project's package manager. A specifier such as
+2. Python: `pip install -U 'risicare>=0.19.0,<0.20' 'risicare-core>=0.1.12'`. JavaScript (Node.js 22.15 or later):
+   `npm install 'risicare@^0.22.1'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.
 3. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` and any `endpoint` option with that host. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
