@@ -7,7 +7,7 @@ description: "Read when adding Risicare to a service for the first time: install
 ## Prerequisites
 
 - CPython 3.10 or later. The package lists 3.10 to 3.12; the SDK's CI also runs 3.13 and 3.14, not as a claim of support. On 3.14 pip refuses the extras `crewai`, `frameworks` and `all` (crewai declares Python < 3.14); uv installs that crewai anyway: CrewAI on 3.14 is not tested.
-- The user has a project API key from the Risicare dashboard. Sign-up is by invitation only.
+- The user has a project API key from the Risicare dashboard. With no account, the user can sign up at `https://app.risicare.ai` with GitHub or Google; if sign-up is paused or full for the day, the page says so. A person with an invitation signs in with the address of the invitation.
 - You output the detection summary.
 
 ## Steps

@@ -10,11 +10,11 @@ A key belongs to one project. The user makes it in the dashboard: Settings, API 
 owner or an admin can make one. The dashboard shows the key one time. No API makes, lists or
 revokes a key.
 
-The key that Risicare makes at the first sign-in and with each new project (its name is
-"Default") is a SECRET key. Only the create-key form starts on Ingest. The key is opaque: you
-cannot see its class. Ask the user which key the application has. When it is the "Default"
-key, tell the user to make an Ingest key for the application, and to move the Secret key to
-the CI secret store or to revoke it. The class badge is in Settings, API keys.
+The key that Risicare makes with each new project (named "Default") is an Ingest key, for the application: leave it there.
+For the MCP server, `evals.run` and the gate, the user makes a Secret key in Settings, API keys (choose Secret; the form
+starts on Ingest). In an older project "Default" can be a Secret key. You cannot see a class: ask which key the application
+has and what its class badge there says. Only when it is Secret: the user makes an Ingest key, puts it in the application and
+checks that traces arrive; only then the user moves the Secret key to the CI secret store, or revokes it if nothing else uses it.
 
 | Class | Scopes | Use it for |
 |---|---|---|

@@ -8,7 +8,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 - Node.js 22.15.0 or later (the package's `engines`; `node --version`). On an older Node.js: Stop. Tell the user to upgrade Node.js
   first: `risicare` 0.21.x, the last version for it, is not supported. The SDK is for the Node runtime only; no edge build exists.
-- The user has a project API key from the Risicare dashboard. Sign-up is by invitation only.
+- The user has a project API key from the Risicare dashboard. With no account, the user can sign up at `https://app.risicare.ai` with GitHub or Google; if sign-up is paused or full for the day, the page says so. A person with an invitation signs in with the address of the invitation.
 - You output the detection summary.
 
 ## Steps

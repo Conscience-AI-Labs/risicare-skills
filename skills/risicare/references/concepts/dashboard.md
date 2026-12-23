@@ -5,8 +5,8 @@ description: "Read when the user asks where to find something in the Risicare da
 # The dashboard
 
 The dashboard is `https://app.risicare.ai`. A person signs in to use it; an API key does not
-open it. You cannot open it or change anything in it. Tell the user which page to open. Access
-is by invitation.
+open it. You cannot open it or change anything in it. Tell the user which page to open. A new
+user can sign up there with GitHub or Google; if sign-up is paused or full for the day, the page says so.
 
 ## Pages
 

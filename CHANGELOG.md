@@ -3,6 +3,17 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.5
+
+Corrects two wrong facts. The SDK versions do not change.
+
+- The first key of a new project (its name is "Default") is an Ingest key: use it in your application. 0.7.4 and earlier
+  said that it is a Secret key. If an agent told you to replace or to revoke it for that reason, look at the class of the
+  key in Settings, API keys: an Ingest key was correct. In an older project the "Default" key can be a Secret key.
+- The MCP server and the evaluations need a Secret key. You make it in Settings, API keys. Revoke no old key before the new one works.
+- You can sign up with GitHub or Google. 0.7.4 and earlier said that sign-up is by invitation only. If sign-up is paused
+  or full for the day, the page says so.
+
 ## 0.7.4
 
 Moves the skill to `risicare` 0.21.0 (PyPI, with `risicare-core` 0.1.13). JavaScript stays at `risicare` 0.22.2.

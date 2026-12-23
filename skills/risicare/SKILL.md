@@ -10,7 +10,7 @@ description: >-
   upgrading the Risicare SDK.
 license: Proprietary. LICENSE has complete terms
 metadata:
-  version: "0.7.4"
+  version: "0.7.5"
   sdk_python: ">=0.21.0,<0.22"
   sdk_javascript: "^0.22.2"
 ---
@@ -89,9 +89,9 @@ you propose.
 
 The SDK sends the key as `Authorization: Bearer`, the only header that the gateway reads. An
 Ingest key writes spans and scores and pulls prompts. A Secret key also runs evaluations and
-reads and writes project data. The key that Risicare makes at sign-up and with each new project
-(named "Default") is a SECRET key. You cannot see the class of a key: ask the user. For the
-application, the user makes an Ingest key in Settings, API keys. Only a Secret key reads traces, sessions and agents, through the MCP server. Never send the user's
+reads and writes project data. The first key of a new project (named "Default") is an Ingest key: it
+is the key for the application. In an older project it can be a Secret key. You cannot see the class:
+ask the user. Only a Secret key reads traces, sessions and agents, through the MCP server; the user makes it in Settings, API keys. Never send the user's
 key to another route, or in another header, to test this. Say that it is not available, and
 stop.
 
@@ -154,8 +154,7 @@ stop.
     `Instructor({ client, mode })`: one LLM span with the tokens for each call. `patchInstructor(client)`
     adds an internal `instructor.create` span; pass it the client, never the factory.
 11. **Keys in files.** Never write a key into a file that can be committed, also not an MCP
-    client file. A Secret key belongs in the CI secret store, not in the application: this
-    includes the "Default" key of sign-up.
+    client file. A Secret key belongs in the CI secret store, not in the application. Revoke no key before its replacement works.
 
 ## Gotchas
 
