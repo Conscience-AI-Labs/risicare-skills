@@ -34,7 +34,7 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 ## Code
 
-<!-- checked against risicare 0.22.1 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.22.2 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import { getTracer, score, reportError, flush, getMetrics } from 'risicare';
 const tracer = getTracer(); // a tracer at any time: before init() the work runs untraced
@@ -81,7 +81,7 @@ set them by hand for a run that it makes. An error that no rule matches gets
 | `await score(...)` or `.then()` on it | It returns `void`; `.then()` throws `TypeError` | Call it and continue |
 | A made-up trace id | Not 32 hex: HTTP 422 and a stderr WARNING `score "<name>" failed: HTTP 422`. 32 hex: accepted, but it attaches to no trace | Use `span.traceId` inside the span |
 | `process.exit()` right after `score()` | The score is lost | `await flush()` before the exit, or let the process end on its own |
-| `endpoint` set to the user's own host and `RISICARE_API_ENDPOINT` to another | Scores go to the `endpoint` host: the option comes first | Pass `apiEndpoint` to `init()`, or set no endpoint |
+| `endpoint` set to the user's own host and `RISICARE_API_ENDPOINT` to another | Scores go to the `endpoint` host: the option comes first | Pass `apiEndpoint` to `init()`; leave the user's `endpoint` |
 | Telling the user "the score is recorded" | Not provable from the SDK | Say "accepted by the api" only when `flush()` returned `true` |
 
 ## Verification

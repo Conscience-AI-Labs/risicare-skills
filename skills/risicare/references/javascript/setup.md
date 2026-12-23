@@ -15,14 +15,14 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version with `npm ls risicare --depth=0` (exit 1 and `(empty)` means "not
    installed") or from the lockfile. Not `require('risicare/package.json')`: a release older than
-   0.19.1 does not export it. If the version is older than 0.22.1: Stop. Return to the SKILL.md router.
-2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.22.1'`
-   (npm writes `^0.22.1`).
+   0.19.1 does not export it. If the version is older than 0.22.2: Stop. Return to the SKILL.md router.
+2. Add `risicare` with the project's package manager. Example: `npm install 'risicare@^0.22.2'`
+   (npm writes `^0.22.2`).
 3. Tell the user to set `RISICARE_API_KEY` in the environment or a secret store. The SDK reads
    the process environment only; it does not load `.env`. For a `.env` file, start Node with
    `node --env-file=.env`. Check the key without printing it:
    `node -e "console.log(process.env.RISICARE_API_KEY ? 'set' : 'missing')"`. For a key in `.env`, use only the `awk` key check of SKILL.md; never grep or cat `.env`.
-4. Set no endpoint. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` if it is present. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
+4. Set no endpoint. Remove `RISICARE_ENDPOINT` only when its value is `https://app.risicare.ai`, the old address. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); a listed `RISICARE_ENDPOINT` is not proof of the old address. This command removes only the old address, and prints the number of lines it removed and no value: `sed -E -i.rsk '\#^RISICARE_ENDPOINT=.?https://app\.risicare\.ai([^.:[:alnum:]-]|$)#d' .env && echo ".env: $(($(grep -c '' .env.rsk) - $(grep -c '' .env))) line(s) removed" && rm .env.rsk`. If the names still list it, leave it and tell the user that it is still set. In any other file (another `.env` file, a compose file, a start script), change no endpoint line before you tell the user which line and why. If you removed one there, name the file and the line in your final message. Say what the command reported; say nothing else about what a variable holds or does not hold.
 5. In the entry point, call `init()` once, before any other Risicare call. It is synchronous,
    returns nothing and reads the key from the environment.
 6. Wrap each LLM client with its `patchX` function and use the returned object. OpenAI is below. For other clients: Stop.
@@ -33,8 +33,8 @@ description: "Read when adding Risicare to a service for the first time: install
    (`flush(timeoutMs)`). It only waits: it never stops a request that is already sent.
 9. Tell the user that the provider patches send prompt and completion text by default (`patchOpenAI` and `patchAnthropic` also the tool
    definitions, the whole message list and the tool-call arguments of the answer, also of a stream and of the `openai` stream helpers), and
-   that `agent()` and the phase wrappers record the arguments and the return value of the function. It redacts only secret-NAMED values and
-   URL credentials; a class instance is `<unserializable TypeName>`. Tool-call names, their count and the finish or stop reason are sent
+   that `agent()` and the phase wrappers record the arguments and the return value of the function. There it redacts only secret-NAMED values and
+   URL credentials, and nothing in `setAttribute()`, an event or `metadata`: put no secret in those; a class instance is `<unserializable TypeName>`. Tool-call names, their count and the finish or stop reason are sent
    also with content off. To keep text in the process: `init({ traceContent: false })` or `RISICARE_TRACE_CONTENT=false`. Do not turn it off
    unasked. With it off, the SDK withholds most error text, not all of it.
 10. Run the Verify loop. At `init()` (key set, tracing on, `debug` off) stderr shows `Tracing configured — endpoint: …, service: … Delivery is
@@ -43,7 +43,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Code
 
-<!-- checked against risicare 0.22.1 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
+<!-- checked against risicare 0.22.2 (ESM run against a loopback sink; tsc strict + verbatimModuleSyntax) -->
 ```ts
 import OpenAI from 'openai';
 import { init, flush, getTracer } from 'risicare';

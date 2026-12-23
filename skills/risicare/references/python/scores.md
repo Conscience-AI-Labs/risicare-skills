@@ -34,7 +34,7 @@ description: "Read when the user wants to record a score, user feedback, an outc
 
 ## Code
 
-<!-- checked against risicare 0.19.0 -->
+<!-- checked against risicare 0.20.0 -->
 ```python
 with risicare.trace(name="answer-question"):
     answer = run_agent(question)
@@ -81,7 +81,7 @@ makes a span `error:{ExceptionType}`: inside a span, as its child step. It never
 | A judge field with the default kind | WARNING that names `judge_fields_need_eval`; not sent | Pass `kind="eval"` |
 | A made-up trace id | Not 32 hex: HTTP 422 and a WARNING `score '<name>' failed`. 32 hex: accepted, but it attaches to no trace | Use `get_current_trace_id()` inside the trace |
 | No `trace_id` and no `session_id` | WARNING `score: give trace_id or session_id (or both)`; not sent | Give one |
-| `RISICARE_API_ENDPOINT`, `api_endpoint=`, `RISICARE_ENDPOINT` alone, or `endpoint=` set to a host that is not the default ingest host | Scores go to that host. A redirect is not followed. Each failure logs `score '<name>' failed: HTTP <status>` | Set no endpoint |
+| `RISICARE_API_ENDPOINT`, `api_endpoint=`, `RISICARE_ENDPOINT` alone, or `endpoint=` set to a host that is not the default ingest host | Scores go to that host. A redirect is not followed. Each failure logs `score '<name>' failed: HTTP <status>` | Remove only the old address `https://app.risicare.ai`; any other address is the user's own: tell the user, and change it only on their word |
 | Reading `score()`'s return value | It returns `None` | Read `flush()`, then `get_metrics()["failed_scores"]` |
 | Telling the user "the score is recorded" | The SDK proves only that the api accepted it | Say "accepted by the api" |
 

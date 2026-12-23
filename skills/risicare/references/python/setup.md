@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.19.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.20.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.19.0,<0.20` and `risicare-core>=0.1.12` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.19.0,<0.20' 'risicare-core>=0.1.12'`. Do not pin
+2. Add `risicare>=0.20.0,<0.21` and `risicare-core>=0.1.12` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.20.0,<0.21' 'risicare-core>=0.1.12'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -26,7 +26,7 @@ description: "Read when adding Risicare to a service for the first time: install
    the process environment only; it does not load `.env`. For a `.env` file, load it with
    `python-dotenv` (`load_dotenv()`) before `risicare.init()`. Check the key without printing it:
    `python -c "import os; print('set' if os.environ.get('RISICARE_API_KEY','').strip() else 'missing')"`. For a key in `.env`, use only the `awk` key check of SKILL.md; never grep or cat `.env`.
-5. Set no endpoint. Remove `RISICARE_ENDPOINT=https://app.risicare.ai` if it is present. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); for a value in `.env`, ask the user. A listed `RISICARE_ENDPOINT` goes, unless the user says that it is their own host (a self-hosted gateway or a proxy).
+5. Set no endpoint. Remove `RISICARE_ENDPOINT` only when its value is `https://app.risicare.ai`, the old address. In `.env`, names only (`awk -F= '/^(export )?[A-Z_][A-Z0-9_]*=/{sub(/^export /,"",$1); if(length($1)<=40)print $1}' .env`); a listed `RISICARE_ENDPOINT` is not proof of the old address. This command removes only the old address, and prints the number of lines it removed and no value: `sed -E -i.rsk '\#^RISICARE_ENDPOINT=.?https://app\.risicare\.ai([^.:[:alnum:]-]|$)#d' .env && echo ".env: $(($(grep -c '' .env.rsk) - $(grep -c '' .env))) line(s) removed" && rm .env.rsk`. If the names still list it, leave it and tell the user that it is still set. In any other file (another `.env` file, a compose file, a start script), change no endpoint line before you tell the user which line and why. If you removed one there, name the file and the line in your final message. Say what the command reported; say nothing else about what a variable holds or does not hold.
 6. In the entry point, `import risicare` and call `risicare.init()` once. The import order of
    provider and framework packages does not matter.
 7. Group each unit of work in `@risicare.trace` or `with risicare.trace(name=...)`. An LLM call
@@ -34,7 +34,7 @@ description: "Read when adding Risicare to a service for the first time: install
 8. In a short-lived process, call `risicare.flush()` once before exit.
 9. Tell the user that the SDK sends prompt and completion text by default, with the tool definitions, the whole message list and the
    tool-call arguments of OpenAI and Anthropic calls (also streams), and the arguments and return value of each decorated function. It
-   redacts only secret-NAMED values and URL credentials. To keep text in the process: `risicare.init(trace_content=False)` or
+   redacts only secret-NAMED values and URL credentials there, and nothing in `set_attribute`, an event or `metadata=`: put no secret in those. To keep text in the process: `risicare.init(trace_content=False)` or
    `RISICARE_TRACE_CONTENT=false`. Do not turn it off unasked. With it off, the SDK withholds most error text, not all of it.
 10. Run the Verify loop. `[risicare] Tracing configured — endpoint: …, service: …. Delivery is not checked yet: …`
     is not delivery: a wrong key prints it too, then the 401 WARNING. `[risicare] Delivery confirmed: <endpoint> accepted the first batch (N spans).`
@@ -42,7 +42,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Code
 
-<!-- checked against risicare 0.19.0 -->
+<!-- checked against risicare 0.20.0 -->
 ```python
 import openai
 import risicare

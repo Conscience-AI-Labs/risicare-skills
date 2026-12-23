@@ -3,6 +3,23 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.3
+
+Moves the skill to `risicare` 0.20.0 (PyPI, with `risicare-core` 0.1.12) and `risicare` 0.22.2 (npm, Node.js 22.15 or
+later).
+
+- Correction about secrets: 0.7.2 and earlier said that the SDK redacts a value under a secret name. That is true only for
+  a text or a number in the input and output of a traced function, in tool-call arguments and in a captured request; a
+  list or an object under a secret name is sent in clear there. It is not true at all for
+  `set_attribute` / `setAttribute`, events, links and the `metadata` of `init()`: a password that your code puts there is
+  sent in clear, and so is the password in a URL. Keep secrets out of those calls. The skill now tells the agent this.
+- The skill removes `RISICARE_ENDPOINT` only when its value is the old address `https://app.risicare.ai`. Your own gateway
+  or proxy address stays, and the agent tells you about it.
+- Python: one LLM span for each Instructor call (over a client that the SDK does not patch: a `create` call that is not
+  streamed); fewer false LLM spans from OpenTelemetry; the reason why a stream ended.
+- JavaScript: one LLM span, not two, for Instructor over Groq, Together or Cerebras; one for each attempt with
+  `max_retries`. LLM calls, tokens and cost can go down after the upgrade. The steps are in `older-versions.md`.
+
 ## 0.7.2
 
 Moves the skill to `risicare` 0.19.0 (PyPI, with `risicare-core` 0.1.12) and `risicare` 0.22.1 (npm, Node.js 22.15 or
