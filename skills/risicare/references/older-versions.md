@@ -1,10 +1,10 @@
 ---
 name: older-versions
-description: "Read when the installed SDK is older than PyPI 0.20.0 or npm 0.22.2, or when the user asks to upgrade the SDK."
+description: "Read when the installed SDK is older than PyPI 0.21.0 or npm 0.22.2, or when the user asks to upgrade the SDK."
 ---
 # Upgrade to the newest release
 
-One SDK version is supported: the newest release, PyPI `risicare` 0.20.0 and npm `risicare`
+One SDK version is supported: the newest release, PyPI `risicare` 0.21.0 and npm `risicare`
 0.22.2 today. This skill teaches only that version. An older install is not supported: upgrade it.
 Do not teach the API of an old version, and do not use a name that the installed version lacks.
 
@@ -27,7 +27,7 @@ Say these in your own words before you change code. They are the user's decision
   `RISICARE_TRACE_CONTENT=false`.
 - An upgrade can change what is sent and how it is named, also with that switch set:
   - JavaScript `init({ apiKey: '' })` no longer turns tracing off: it reads `RISICARE_API_KEY`.
-    Use `enabled: false`. An empty `RISICARE_TRACING` counts as unset, so tracing runs with a key.
+    Use `enabled: false`. An empty `RISICARE_TRACING` counts as unset, so tracing runs with a key. A second `init()` also warns for `flushOnCrash` and `traceStreamHelpers`.
   - Stored names change: Python `environment` at tier 0 is `development` (was `production`);
     JavaScript agent and phase span names. Saved filters and alert rules on old names stop matching.
   - A Python `HttpExporter` with no `api_key` of its own is left out. The exit drain can take 10 s.
@@ -42,7 +42,6 @@ Say these in your own words before you change code. They are the user's decision
     (Python: now also of a stream; JavaScript: of every OpenAI chat, Responses and Anthropic answer). The names,
     the count and the finish or stop reason are sent also with content off, and no option turns them off. The
     `is_error` flag of an Anthropic tool result is sent too (content).
-  - JavaScript: a second `init()` also warns for `flushOnCrash` and `traceStreamHelpers`.
   - From Python 0.15.0 and npm 0.18.0: a span after `shutdown()` is counted (`after_shutdown`), and a span
     open at `shutdown()` that ends after it is `open_at_shutdown` (was `shutdown_residue`); either makes the
     next `flush()` false. Python: the `init()` line says `Tracing configured`, not `Tracing active`.
@@ -71,17 +70,18 @@ Say these in your own words before you change code. They are the user's decision
   - From Python 0.19.0 and npm 0.22.1 (npm 0.22.0 was never published): a span has a token count only when it is the exact final usage of the provider. A value that is not a count removes every count of that usage and its cost, and a count that the provider did not give is absent, never 0 (Python: a Pydantic AI run span has no tokens, so doubled totals go down). More calls get spans and cost (Python: Mistral streams and agents, each Cohere chat path, Vertex AI chat sessions, Bedrock streams; JavaScript: the provider clients under `init()` with no patch call, Bedrock streams, OpenAI `parse()` and `runTools()`, Anthropic beta Messages), so counts go up. Python: a setting that is not valid (the sample rate, a batch setting) gets one WARNING and the default; a WARNING names the error type, and the text is at DEBUG.
     JavaScript also: Node.js 22.15.0 or later; the `ai` peer is `>=3.2.27`; the Instructor peer is `@instructor-ai/instructor` `>=1.0.0` (0.0.1 to 0.0.7 stop `npm install` with `ERESOLVE`: upgrade it, or ask the user about `--legacy-peer-deps`); one LLM call gives one LLM span with the LangChain and LlamaIndex handlers and `patchInstructor()` (`instructor.create` is `internal` over an `openai` client); `traceMessage` is `communicate:<fn>`, `traceDelegate` and `traceCoordinate` are `coordinate:<fn>`, and `message.to`, `delegate.to`, `message.type` and `coordinate.participants` are gone; LlamaIndex spans are `llamaindex.llm/<model>`; the provider of a Vercel AI span is the provider of the model, and of Claude on Vertex AI or Bedrock `vertexai` or `bedrock`; a Google model has no `models/` prefix; `getTracer()` is never `undefined`; `reportError()` inside a span makes a span for each call. 0.21.0 throws `Cannot read private member` on an untraced method or `withOptions()` of a patched client, and 0.21.x hangs on an `asResponse()` body of 120 KiB or more with openai 4.x or Cerebras 1.x. Filters, alert rules and scripts on the old values change.
   - From Python 0.20.0 and npm 0.22.2: in Python, Instructor over a client that the SDK does not patch has an LLM span with its tokens, so calls, tokens and cost go up; an OpenTelemetry bridge span that is not a model call is not an LLM span, so LLM calls go down. `max_input_messages_bytes` acts as given: above 65,535 it sends more, and exactly 49,152 now cuts the list. The finish reason of `google-generativeai` and `vertexai` is a word (`STOP`), not a number. `gen_ai.request.temperature` and `max_tokens` are absent when the call does not give them. New: `risicare.usage.incomplete`, `gen_ai.response.finish_reasons`, and `stream.end_reason` on each provider stream. JavaScript, from npm 0.22.2: one LLM span, not two, for a call with `init()` and a `patchX(client)` on a client whose resource is a subclass, and for `patchInstructor` over a traced Groq, Together or Cerebras client, so LLM calls, tokens and cost can fall by half there; `risicare.usage.incomplete` is new there too. Filters and alert rules on the old values change.
+  - From Python 0.21.0: the value under a secret name (`password`, `token`, `credentials`, `jwt`, ...) is `<redacted>` also in `set_attribute`, events, links and `init(metadata=...)`, and a whole list or dictionary goes, there and in the input and output of a function and in tool-call arguments (`{"credentials": {"user": "bob"}}` loses the user too): use another name for a value that is not a secret. With content off, content inside a dictionary or a list there is removed. A mapping that is no `dict` (a `UserDict`, the headers of `requests`) is JSON of its entries, and a `deque` or a `set` is a list (before, each was its Python text): if its entries must stay in the process, do not set the object. JSON text that the SDK writes is compact, with the characters themselves (`{"n":"山田"}`). A `mask` that returns a dictionary, a list or an object for a text now gives `<risicare:mask-error>`: return a text. The mask gets more calls. Filters, alert rules and scripts on the old values change.
   - With `RISICARE_STRICT_INSTRUMENTATION=1`, the program stops at boot on anthropic 0.30 or 0.40, or on google-genai 0.x (`partially_instrumented`).
   - Python, on `api.openai.com`: code that reads `stream.response.iter_lines()`, `stream._iterator` or `copy.copy(stream)` now sees the usage event. Set `stream_usage=False` for such code.
 - Licence. Python 0.3.0 and earlier, and npm 0.6.0 and earlier, are MIT. Later releases are
-  proprietary. Python 0.20.0, npm 0.22.2 and `risicare-core` 0.1.12 need no paid subscription: the
-  terms of service of the user's organization apply. Python 0.20.0 needs `risicare-core>=0.1.12`.
+  proprietary. Python 0.21.0, npm 0.22.2 and `risicare-core` 0.1.13 need no paid subscription: the
+  terms of service of the user's organization apply. Python 0.21.0 needs `risicare-core>=0.1.13`.
 - If the user did not ask for an upgrade, ask before you do it.
 
 ## Upgrade steps
 
 1. Write the answer about content capture in the `init()` call, unless the code sets it already.
-2. Python: `pip install -U 'risicare>=0.20.0,<0.21' 'risicare-core>=0.1.12'`. JavaScript (Node.js 22.15 or later):
+2. Python: `pip install -U 'risicare>=0.21.0,<0.22' 'risicare-core>=0.1.13'`. JavaScript (Node.js 22.15 or later):
    `npm install 'risicare@^0.22.2'`. Use the project's package manager. A specifier such as
    `~=0.6.0`, `==0.3.0` or `^0.9.0` does not take the newest release: change it in the dependency
    file, then install.

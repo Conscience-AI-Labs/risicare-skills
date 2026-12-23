@@ -3,6 +3,22 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.4
+
+Moves the skill to `risicare` 0.21.0 (PyPI, with `risicare-core` 0.1.13). JavaScript stays at `risicare` 0.22.2.
+
+- Python redacts more: the value under a secret name (`password`, `token`, `credentials`, ...) is `<redacted>` also in
+  `set_attribute`, events, links and the `metadata` of `init()`, at every depth, and a whole list or dictionary goes.
+  JavaScript 0.22.2 does not do this: a password given to `setAttribute` is sent in clear.
+- Still sent in clear in both: the password of a URL that your code puts in an attribute, an event, a link or the
+  metadata, and a secret inside a text (also a JSON text). Keep secrets out of those calls.
+- Python, with content capture off: content inside a dictionary or a list that your code sets is removed too.
+- Python `mask`: it sees every text now (with an older gateway of your own, a long text is cut first). For a text it
+  must return a text, a number, a boolean or `None`; another result, or an error in the mask, is sent as
+  `<risicare:mask-error>`.
+- After the upgrade, a `UserDict` or a headers object that your code sets is sent as JSON. The steps are in
+  `older-versions.md`.
+
 ## 0.7.3
 
 Moves the skill to `risicare` 0.20.0 (PyPI, with `risicare-core` 0.1.12) and `risicare` 0.22.2 (npm, Node.js 22.15 or

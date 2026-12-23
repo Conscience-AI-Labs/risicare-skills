@@ -10,8 +10,8 @@ description: >-
   upgrading the Risicare SDK.
 license: Proprietary. LICENSE has complete terms
 metadata:
-  version: "0.7.3"
-  sdk_python: ">=0.20.0,<0.21"
+  version: "0.7.4"
+  sdk_python: ">=0.21.0,<0.22"
   sdk_javascript: "^0.22.2"
 ---
 
@@ -53,7 +53,7 @@ The key check (length only):
 |---|---|---|
 | Language | `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile`, `uv.lock`, `poetry.lock` → Python. `package.json`, `tsconfig.json` → JavaScript | Load only the Python or only the JavaScript references |
 | Both languages | Find the service that the request is about: the file the user named or has open | Still unclear: ask the user. One service per run |
-| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables (`.env`: the names list), an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.20.0 / npm 0.22.2: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
+| Existing Risicare | `import risicare`, `from risicare`, a match for `risicare['"/]` in JavaScript (also subpaths such as `risicare/openai`), `RISICARE_*` variables (`.env`: the names list), an `init(` call. Read the version from the lockfile, `pip show risicare` or `npm ls risicare --depth=0` | Older than PyPI 0.21.0 / npm 0.22.2: upgrade FIRST. The user declines: stop, and say that only the newest release is supported. Then audit and extend. Do not add a second `init()`. Put the version in the summary |
 | Providers and frameworks | Imports and dependency entries (`openai`, `anthropic`, `langchain`, …) | List them in the summary |
 | Other tracing | OpenTelemetry, Langfuse, Sentry or another vendor in the code | No coexistence rule is proven. Ask the user before you add Risicare next to it. Never remove it unasked |
 
@@ -81,7 +81,7 @@ you propose.
 | [`references/concepts/dashboard.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/concepts/dashboard.md) | Read when the user asks where to find something in the Risicare dashboard, or what a dashboard page is for. Also read to verify a webhook delivery in the user's receiver. |
 | [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md) | Read after every change, to prove that spans arrive (required). |
 | [`references/troubleshooting.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/troubleshooting.md) | Read when traces do not appear, a `risicare` WARNING appears, or a call is not traced. |
-| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.20.0 or npm 0.22.2, or when the user asks to upgrade the SDK. |
+| [`references/older-versions.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/older-versions.md) | Read when the installed SDK is older than PyPI 0.21.0 or npm 0.22.2, or when the user asks to upgrade the SDK. |
 | [`references/error-taxonomy.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/error-taxonomy.md) | Read when the user asks what a Risicare error code means, or which code to expect for a failure; grep this file for the code or a keyword. |
 | [`references/skill-feedback.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/skill-feedback.md) | Read when the user says this skill gave wrong or missing guidance. |
 
@@ -130,9 +130,9 @@ stop.
    DEBUG: a provider SDK's own logger can then print prompt text.
 4. **Content.** By default the SDK sends prompt, completion and tool-call argument text, and the arguments and
    return value of decorated or wrapped functions. There it redacts only secret-NAMED values and URL
-   credentials; nothing in `set_attribute` or `metadata`. Tell the user so at setup,
+   credentials; in attributes, events, links or `metadata` you set, only Python redacts, by name. Say so at setup,
    and that `trace_content=False` / `traceContent: false` or `RISICARE_TRACE_CONTENT=false`
-   turns it off, on the first `init()` only: put it in that call or set the variable first. Do not change the setting unasked. With it off, most error text is withheld. Score
+   turns it off, on the first `init()` only (or set the variable first). Do not change it unasked. With it off, most error text is withheld. Score
    comments are sent also with content off: KNOWN-ISSUE (risicare-sdk #68).
 5. **JavaScript: `import type { Span, Tracer } from 'risicare'`.** They are types only. Use
    named imports; there is no default export.
@@ -168,7 +168,7 @@ stop.
 Follow [`references/verify.md`](https://raw.githubusercontent.com/Conscience-AI-Labs/risicare-skills/main/skills/risicare/references/verify.md). This summary is enough to run alone:
 
 1. Install with the project's package manager, and set no endpoint. Python:
-   `pip install 'risicare>=0.20.0,<0.21' 'risicare-core>=0.1.12'`. JavaScript: `npm install 'risicare@^0.22.2'` (Node.js 22.15 or later).
+   `pip install 'risicare>=0.21.0,<0.22' 'risicare-core>=0.1.13'`. JavaScript: `npm install 'risicare@^0.22.2'` (Node.js 22.15 or later).
 2. Check that `RISICARE_API_KEY` is set, without printing it. With no key, the SDK
    sends nothing: `is_enabled()` / `isEnabled()` is false, `flush()` is false, and `init()` logs
    one WARNING. Keep the key check: it tells the user what to do.

@@ -43,7 +43,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
 
 ## Code
 
-<!-- Python, the run. Checked against risicare 0.20.0: run as written against a loopback sink -->
+<!-- Python, the run. Checked against risicare 0.21.0: run as written against a loopback sink -->
 ```python
 import risicare
 EXPECTED = 2                          # one trace + one LLM call (step 3)
@@ -53,7 +53,7 @@ with risicare.trace(name="verify"):
     run_instrumented_path()           # the code you changed
     trace_id = risicare.get_current_trace_id()
 ```
-<!-- Python, the check. Checked against risicare 0.20.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- Python, the check. Checked against risicare 0.21.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```python
 ok = risicare.flush()                 # one time, at the end
 m = risicare.get_metrics()
