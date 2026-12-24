@@ -25,7 +25,7 @@ description: "Read when the code uses an LLM provider SDK or an agent framework,
 
 ## Code
 
-<!-- checked against risicare 0.21.0 -->
+<!-- checked against risicare 0.22.0 -->
 ```python
 import risicare
 risicare.init()

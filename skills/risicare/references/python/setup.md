@@ -14,10 +14,10 @@ description: "Read when adding Risicare to a service for the first time: install
 
 1. Read the installed version from the lockfile, `python -m pip show risicare`, or (no pip in
    the venv) `python -c "import importlib.metadata as m; print(m.version('risicare'))"`. A
-   `PackageNotFoundError` means "not installed". If it is older than 0.21.0: Stop. Return to
+   `PackageNotFoundError` means "not installed". If it is older than 0.22.0: Stop. Return to
    the SKILL.md router.
-2. Add `risicare>=0.21.0,<0.22` and `risicare-core>=0.1.13` to the project's dependency file with its own package manager.
-   Example: `pip install 'risicare>=0.21.0,<0.22' 'risicare-core>=0.1.13'`. Do not pin
+2. Add `risicare>=0.22.0,<0.23` and `risicare-core>=0.1.13` to the project's dependency file with its own package manager.
+   Example: `pip install 'risicare>=0.22.0,<0.23' 'risicare-core>=0.1.13'`. Do not pin
    `risicare-core` lower. Quote every version range and every extra: `pip install 'risicare[langchain]'`.
 3. Do not add an extra for a package that the project already depends on. An extra only pulls
    the third-party package. Extras do not exist for `openai`, `anthropic`, `cohere`,
@@ -34,7 +34,7 @@ description: "Read when adding Risicare to a service for the first time: install
 8. In a short-lived process, call `risicare.flush()` once before exit.
 9. Tell the user that the SDK sends prompt and completion text by default, with the tool definitions, the whole message list and the
    tool-call arguments of OpenAI and Anthropic calls (also streams), and the arguments and return value of each decorated function. It
-   redacts only secret-NAMED values and URL credentials there, and in `set_attribute`, an event, a link or `metadata=` only secret-NAMED values: the password of a URL and a secret inside a text (also JSON text) are sent, so put no secret in those. To keep text in the process: `risicare.init(trace_content=False)` or
+   redacts only secret-NAMED values and URL credentials there, and in `set_attribute`, an event, a link or `metadata=` only secret-NAMED values: the password of a URL and a secret inside a text that is not whole JSON are sent, and so is a secret in a prompt, a model answer or an error message: put no secret in those. To keep text in the process: `risicare.init(trace_content=False)` or
    `RISICARE_TRACE_CONTENT=false`. Do not turn it off unasked. With it off, the SDK withholds most error text, not all of it.
 10. Run the Verify loop. `[risicare] Tracing configured — endpoint: …, service: …. Delivery is not checked yet: …`
     is not delivery: a wrong key prints it too, then the 401 WARNING. `[risicare] Delivery confirmed: <endpoint> accepted the first batch (N spans).`
@@ -42,7 +42,7 @@ description: "Read when adding Risicare to a service for the first time: install
 
 ## Code
 
-<!-- checked against risicare 0.21.0 -->
+<!-- checked against risicare 0.22.0 -->
 ```python
 import openai
 import risicare

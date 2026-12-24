@@ -3,6 +3,25 @@
 Semantic versioning: patch for clarifications and fixes, minor for new capability, major for removed or
 renamed behaviour.
 
+## 0.7.6
+
+Moves the skill to `risicare` 0.22.0 (PyPI, with `risicare-core` 0.1.13). JavaScript stays at `risicare` 0.22.2.
+
+- Python hides more: a value under a secret name (`password`, `token`, ...) is `<redacted>` also inside a JSON text that your
+  code makes, such as `json.dumps(...)` in `set_attribute`. JavaScript 0.22.2 does not do this.
+- Still sent in clear in Python: the password of a URL that your code puts in an attribute, an event, a link or the
+  metadata, a secret in a text that is not whole JSON, and a secret in a prompt, a model answer or an error message. Keep secrets out of these.
+- Python sends the URL of an image in a chat message without its query, and only the kind of a document, file, audio or
+  video part. The documents of a retriever, citations and `artifact` are still sent whole. JavaScript 0.22.2 sends the
+  whole image URL, also a signature in it, and its LangChain handler sends documents and files whole.
+- Python `mask`: a dictionary that you give to `set_attribute` comes to your mask as a dictionary first. Keep a type check in the mask.
+- The agent gets rules for its own scratch files: it uses only a temporary folder that it made and checked, deletes only what
+  the same command made and never with a wildcard, proves that a copy exists before a test changes one of your files, and
+  undoes its test edit from that copy, not with `git checkout --`, `git restore`, `git stash` or `git clean`.
+- For a CI step that compares a build with a release, the agent keeps `eval gate --baseline` and tells you what the gate can
+  prove: with one trial for each case and none better, it needs 4 lost cases or more (11.4 points of 35 cases).
+- The upgrade steps, with the attributes that 0.22.0 no longer sends, are in `older-versions.md`.
+
 ## 0.7.5
 
 Corrects two wrong facts. The SDK versions do not change.

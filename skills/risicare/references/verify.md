@@ -19,7 +19,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
    decorated session call or per `session_context` / `withSession` block, not per session.
    `withAgent`, `withPhase`, `agent_context`, `phase_context` add none. One trace and one LLM call: 2.
 4. Frameworks add a span per chain, node and event. Then the ≥ check proves only that "a span arrives", not "traced".
-5. Run the path once (the entry point, or a temporary script that you delete after). Capture
+5. Run the path once (the entry point, or a temporary script that the same command makes and deletes). Put scratch files only in a folder from `d=$(mktemp -d "${TMPDIR:-/tmp}/rsk.XXXXXX") && [ -d "$d" ] || exit 1`, never beside the project or in the home folder; only a script that imports the packages of the project goes in the project. Enter the folder only with `cd "$d" || exit 1`: with an empty variable, `cd` can go to the home folder. Delete only a path that the same command made, by its quoted name (`rm -r "$d"`), never with a wildcard. Before a test changes a file of the user, copy it to `"$d"` and prove that the copy exists; if you cannot, stop and say so. Undo your own edit from that copy, in the same command, never with `git checkout --`, `git restore`, `git stash` or `git clean`: they also remove the uncommitted work of the user. Capture
    warnings in a file. Python: the `risicare` logger (stderr, also under app logging).
    JavaScript: BOTH stderr (`[risicare] WARNING:` lines) AND `console.warn` (init warnings). Keep `quiet` off: the line
    `[risicare] Delivery confirmed: … accepted the first batch` shows one accepted batch of the process, not the result of this loop.
@@ -43,7 +43,7 @@ every source address (an egress filter can still block it). Never poll an HTTP r
 
 ## Code
 
-<!-- Python, the run. Checked against risicare 0.21.0: run as written against a loopback sink -->
+<!-- Python, the run. Checked against risicare 0.22.0: run as written against a loopback sink -->
 ```python
 import risicare
 EXPECTED = 2                          # one trace + one LLM call (step 3)
@@ -53,7 +53,7 @@ with risicare.trace(name="verify"):
     run_instrumented_path()           # the code you changed
     trace_id = risicare.get_current_trace_id()
 ```
-<!-- Python, the check. Checked against risicare 0.21.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
+<!-- Python, the check. Checked against risicare 0.22.0: passes on `ok`; fails on 401, partial-reject, 429, 503 -->
 ```python
 ok = risicare.flush()                 # one time, at the end
 m = risicare.get_metrics()

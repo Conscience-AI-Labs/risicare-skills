@@ -32,7 +32,7 @@ description: "Read when the code has named agents or multi-turn conversations: a
 
 ## Code
 
-<!-- checked against risicare 0.21.0 -->
+<!-- checked against risicare 0.22.0 -->
 ```python
 @risicare.agent(name="planner", role="planner")
 def plan(task): ...
